@@ -1,0 +1,54 @@
+<definitions
+    xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:flowable="http://flowable.org/bpmn"
+    targetNamespace="http://library-management.com/workflow">
+
+    <process id="bookDeletionProcess"
+             name="Book Deletion Approval"
+             isExecutable="true">
+
+        <startEvent id="startEvent" name="Request Submitted" />
+
+        <sequenceFlow id="flow1"
+                      sourceRef="startEvent"
+                      targetRef="adminApproval" />
+
+        <userTask id="adminApproval"
+                  name="Admin Approval"
+                  flowable:candidateGroups="ADMIN" />
+
+        <sequenceFlow id="flow2"
+                      sourceRef="adminApproval"
+                      targetRef="approvalDecision" />
+
+        <exclusiveGateway id="approvalDecision"
+                          name="Approval Decision"
+                          default="rejectedFlow" />
+
+        <sequenceFlow id="approvedFlow"
+                      sourceRef="approvalDecision"
+                      targetRef="deleteBook">
+            <conditionExpression xsi:type="tFormalExpression">
+                ${approved == true}
+            </conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow id="rejectedFlow"
+                      sourceRef="approvalDecision"
+                      targetRef="rejectedEnd" />
+
+        <serviceTask id="deleteBook"
+                     name="Delete Book"
+                     flowable:delegateExpression="${bookDeletionDelegate}" />
+
+        <sequenceFlow id="flow3"
+                      sourceRef="deleteBook"
+                      targetRef="approvedEnd" />
+
+        <endEvent id="approvedEnd" name="Request Approved" />
+
+        <endEvent id="rejectedEnd" name="Request Rejected" />
+
+    </process>
+</definitions>

@@ -40,7 +40,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
                 FROM User u
                 WHERE u.role IN (
                     com.library.management.entity.Role.MEMBER,
-                    com.library.management.entity.Role.LIBRARIAN
+                    com.library.management.entity.Role.LIBRARIAN,
+                    com.library.management.entity.Role.MANAGER
                 )
                 ORDER BY u.createdAt DESC
             """)

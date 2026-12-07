@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import com.library.management.dto.ManagerRequestDTO;
 import java.util.List;
 
 import java.util.Map;
@@ -74,5 +75,17 @@ public class UserController {
     @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<List<UserResponseDTO>> getAllMembers() {
         return ResponseEntity.ok(userService.getAllMembers());
+    }
+
+    @PostMapping("/managers")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, String>> createManager(
+            @Valid @RequestBody ManagerRequestDTO request) {
+
+        String message = userService.createManager(request);
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(Map.of("message", message));
     }
 }

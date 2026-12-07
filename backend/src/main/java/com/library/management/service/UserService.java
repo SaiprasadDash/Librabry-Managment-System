@@ -6,6 +6,7 @@ import com.library.management.dto.UserResponseDTO;
 import com.library.management.entity.Role;
 import com.library.management.entity.User;
 import com.library.management.repository.UserRepository;
+import com.library.management.dto.ManagerRequestDTO;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -114,6 +115,29 @@ public class UserService {
         userRepository.save(user);
 
         return "User disabled successfully";
+    }
+
+    public String createManager(ManagerRequestDTO request) {
+
+        if (userRepository.existsByEmail(request.email())) {
+            throw new IllegalArgumentException(
+                    "Email is already registered");
+        }
+
+        User manager = new User();
+
+        manager.setName(request.name());
+        manager.setEmail(request.email());
+
+        manager.setPassword(
+                passwordEncoder.encode(request.password()));
+
+        manager.setRole(Role.MANAGER);
+        manager.setEnabled(true);
+
+        userRepository.save(manager);
+
+        return "Manager account created successfully";
     }
 
     public UserResponseDTO getUserById(Long id) {

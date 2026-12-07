@@ -49,6 +49,9 @@ public class BookDeleteRequest {
     @Column(nullable = false)
     private String isbn;
 
+    @Column(name = "process_instance_id", unique = true)
+    private String processInstanceId;
+
     @PrePersist
     protected void onCreate() {
         requestedAt = LocalDateTime.now();
