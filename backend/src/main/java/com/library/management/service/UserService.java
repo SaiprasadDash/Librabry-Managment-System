@@ -5,6 +5,7 @@ import com.library.management.dto.LibrarianRequestDTO;
 import com.library.management.dto.ManagerRequestDTO;
 import com.library.management.dto.UserResponseDTO;
 import com.library.management.dto.UserUpdateRequestDTO;
+import com.library.management.dto.UserCreateRequestDTO;
 
 import com.library.management.entity.Role;
 import com.library.management.entity.User;
@@ -60,7 +61,7 @@ public class UserService {
 
         // Get all members and librarians
         public List<UserResponseDTO> getAllUsers() {
-                return userRepository.findAllMembersAndLibrarians();
+                return userRepository.findAllNonAdminUsers();
         }
 
         public UserResponseDTO updateUser(
@@ -82,9 +83,12 @@ public class UserService {
                                                         "Email is already registered");
                                 });
 
+                Role newRole = getAssignableRole(request.roleId());
+
                 user.setName(request.name());
                 user.setEmail(request.email());
                 user.setEnabled(request.enabled());
+                user.setRole(newRole);
 
                 User updatedUser = userRepository.save(user);
 
@@ -179,6 +183,45 @@ public class UserService {
                                 .filter(Role::isActive)
                                 .orElseThrow(() -> new IllegalStateException(
                                                 roleName + " role is not available"));
+        }
+
+        private Role getAssignableRole(Long roleId) {
+
+                Role role = roleRepository.findById(roleId)
+                                .filter(Role::isActive)
+                                .orElseThrow(() -> new IllegalArgumentException(
+                                                "Role not found or inactive"));
+
+                if ("ADMIN".equals(role.getName())) {
+                        throw new IllegalArgumentException(
+                                        "ADMIN role cannot be assigned through user management");
+                }
+
+                return role;
+        }
+
+        public String createUser(UserCreateRequestDTO request) {
+
+                if (userRepository.existsByEmail(request.email())) {
+                        throw new IllegalArgumentException(
+                                        "Email is already registered");
+                }
+
+                Role role = getAssignableRole(request.roleId());
+
+                User user = new User();
+
+                user.setName(request.name());
+                user.setEmail(request.email());
+                user.setPassword(
+                                passwordEncoder.encode(request.password()));
+
+                user.setRole(role);
+                user.setEnabled(true);
+
+                userRepository.save(user);
+
+                return "User account created successfully";
         }
 
         private boolean isAdmin(User user) {

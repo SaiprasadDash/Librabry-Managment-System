@@ -38,8 +38,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
             )
             FROM User u
             JOIN u.role r
-            WHERE r.name IN ('MEMBER', 'LIBRARIAN', 'MANAGER')
+            WHERE r.name <> 'ADMIN'
             ORDER BY u.createdAt DESC
             """)
-    List<UserResponseDTO> findAllMembersAndLibrarians();
+    List<UserResponseDTO> findAllNonAdminUsers();
 }

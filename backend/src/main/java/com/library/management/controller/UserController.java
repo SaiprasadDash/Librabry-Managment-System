@@ -5,6 +5,7 @@ import com.library.management.dto.LibrarianRequestDTO;
 import com.library.management.dto.UserResponseDTO;
 import com.library.management.dto.UserUpdateRequestDTO;
 import com.library.management.service.UserService;
+import com.library.management.dto.UserCreateRequestDTO;
 
 import jakarta.validation.Valid;
 
@@ -83,6 +84,18 @@ public class UserController {
             @Valid @RequestBody ManagerRequestDTO request) {
 
         String message = userService.createManager(request);
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(Map.of("message", message));
+    }
+
+    @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, String>> createUser(
+            @Valid @RequestBody UserCreateRequestDTO request) {
+
+        String message = userService.createUser(request);
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
