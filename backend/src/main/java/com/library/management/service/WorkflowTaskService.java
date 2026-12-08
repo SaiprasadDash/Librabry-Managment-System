@@ -171,7 +171,7 @@ public class WorkflowTaskService {
 
         // Find the application workflow instance
         WorkflowInstance workflowInstance = workflowInstanceRepository
-                .findByProcessInstanceId(task.getProcessInstanceId())
+                .findByProcessInstanceIdForUpdate(task.getProcessInstanceId())
                 .orElseThrow(() -> new IllegalStateException(
                         "Workflow instance not found"));
 

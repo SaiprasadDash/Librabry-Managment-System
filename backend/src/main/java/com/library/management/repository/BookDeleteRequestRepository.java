@@ -21,7 +21,7 @@ public interface BookDeleteRequestRepository
         List<BookDeleteRequest> findByStatusOrderByRequestedAtDesc(
                         DeleteRequestStatus status);
 
-        @Modifying
+        @Modifying(flushAutomatically = true)
         @Query("UPDATE BookDeleteRequest r SET r.book = null WHERE r.book.id = :bookId")
         void detachBookReferences(@Param("bookId") Long bookId);
 

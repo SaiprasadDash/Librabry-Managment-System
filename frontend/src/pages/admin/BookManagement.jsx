@@ -56,7 +56,7 @@ function MultiSelect({ options, selectedIds, onChange, label, placeholder }) {
                                     <input
                                         type="checkbox"
                                         checked={selectedIds.includes(option.id)}
-                                        onChange={() => {}}
+                                        onChange={() => { }}
                                         onClick={(e) => e.stopPropagation()}
                                     />
                                     <span>{option.name}</span>
@@ -137,13 +137,28 @@ function BookManagement() {
     };
 
     const handleDelete = async (id) => {
-        if (!window.confirm("Are you sure you want to delete this book?")) return;
+        const reason = window.prompt(
+            "Enter the reason for requesting book deletion:"
+        );
+
+        if (reason === null) return;
+
+        if (!reason.trim()) {
+            alert("Please provide a reason for deletion.");
+            return;
+        }
 
         try {
-            await apiconnect.deleteData(`/api/books/${id}`);
-            setBooks(books.filter((book) => book.id !== id));
+            await apiconnect.postData(`/api/books/${id}/delete-request`, {
+                reason: reason.trim()
+            });
+
+            alert("Book deletion request submitted successfully for approval.");
         } catch (err) {
-            alert("Failed to delete book");
+            alert(
+                err.response?.data?.message ||
+                "Failed to submit book deletion request."
+            );
             console.error(err);
         }
     };
@@ -347,7 +362,7 @@ function BookManagement() {
                                                 </button>
                                                 <button
                                                     className="admin-btn-icon admin-btn-delete"
-                                                    title="Delete"
+                                                    title="Request Deletion"
                                                     onClick={() => handleDelete(book.id)}
                                                 >
                                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
