@@ -9,6 +9,7 @@ const menuItems = [
     { to: "/admin/borrowings", label: "Borrowing Records" },
     { to: "/admin/overdue", label: "Overdue & Fines" },
     { to: "/admin/delete-requests", label: "Delete Requests" },
+    { to: "/admin/workflows", label: "Manage Workflows" },
 ];
 
 function Sidebar() {

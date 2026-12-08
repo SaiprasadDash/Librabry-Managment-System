@@ -31,6 +31,32 @@ function UserManagement() {
         roleId: ""
     });
 
+    const getInitials = (name) => {
+        if (!name) return "?";
+        return name
+            .split(" ")
+            .map((n) => n[0])
+            .join("")
+            .toUpperCase()
+            .slice(0, 2);
+    };
+
+    const getAvatarColor = (name) => {
+        const colors = [
+            "#7C3AED",
+            "#EA580C",
+            "#059669",
+            "#DC2626",
+            "#2563EB",
+            "#D97706"
+        ];
+        let hash = 0;
+        for (let i = 0; i < name.length; i++) {
+            hash = name.charCodeAt(i) + ((hash << 5) - hash);
+        }
+        return colors[Math.abs(hash) % colors.length];
+    };
+
     useEffect(() => {
         fetchUsers();
         fetchRoles();
@@ -206,6 +232,7 @@ function UserManagement() {
             <div className="admin-filters">
 
                 <div className="admin-search-box">
+                    <i className="bi bi-search admin-search-icon"></i>
                     <input
                         type="text"
                         placeholder="Search by name or email..."
@@ -213,10 +240,6 @@ function UserManagement() {
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                     />
-
-                    <button className="admin-search-btn">
-                        Search
-                    </button>
                 </div>
 
                 <div className="admin-filter-options">
@@ -265,18 +288,22 @@ function UserManagement() {
 
             <section className="admin-panel">
 
-                <h2 className="admin-panel-title">
-                    User Management
-                </h2>
+                <div className="admin-panel-header">
+                    <h2 className="admin-panel-title">
+                        User Management
+                    </h2>
+                    <span className="admin-panel-count">
+                        {users.length} users
+                    </span>
+                </div>
 
                 <div className="admin-table-wrapper">
 
-                    <table className="admin-table">
+                    <table className="admin-table admin-table-hover">
 
                         <thead>
                             <tr>
-                                <th>ID</th>
-                                <th>Name</th>
+                                <th>User</th>
                                 <th>Email</th>
                                 <th>Role</th>
                                 <th>Joined Date</th>
@@ -290,29 +317,47 @@ function UserManagement() {
                             {filteredUsers.length === 0 ? (
                                 <tr>
                                     <td
-                                        colSpan="7"
-                                        style={{
-                                            textAlign: "center",
-                                            padding: "20px"
-                                        }}
+                                        colSpan="6"
+                                        className="admin-table-empty"
                                     >
-                                        No users found
+                                        <div className="admin-empty-state">
+                                            <i className="bi bi-people admin-empty-icon"></i>
+                                            <p>No users found</p>
+                                            <small>Try adjusting your filters or add a new user</small>
+                                        </div>
                                     </td>
                                 </tr>
                             ) : (
                                 filteredUsers.map((user) => (
                                     <tr key={user.id}>
 
-                                        <td>#{user.id}</td>
-
-                                        <td className="admin-book-title">
-                                            {user.name}
+                                        <td>
+                                            <div className="admin-user-cell">
+                                                <div
+                                                    className="admin-user-avatar"
+                                                    style={{
+                                                        backgroundColor: getAvatarColor(user.name)
+                                                    }}
+                                                >
+                                                    {getInitials(user.name)}
+                                                </div>
+                                                <div>
+                                                    <div className="admin-user-name">
+                                                        {user.name}
+                                                    </div>
+                                                    <div className="admin-user-id">
+                                                        #{user.id}
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </td>
 
                                         <td>{user.email}</td>
 
                                         <td>
-                                            {user.role?.name ?? "-"}
+                                            <span className="admin-role-badge">
+                                                {user.role?.name ?? "-"}
+                                            </span>
                                         </td>
 
                                         <td>
@@ -332,27 +377,18 @@ function UserManagement() {
 
                                                 <button
                                                     className="admin-btn-icon admin-btn-edit"
-                                                    title="Edit"
+                                                    title="Edit user"
                                                     onClick={() => handleEdit(user)}
                                                 >
-                                                    Edit
+                                                    <i className="bi bi-pencil"></i>
                                                 </button>
 
                                                 <button
-                                                    className="admin-btn-icon admin-btn-delete"
-                                                    title="Disable user"
-                                                    onClick={() => handleDelete(user.id)}
-                                                    disabled={!user.enabled}
-                                                >
-                                                    Disable
-                                                </button>
-
-                                                <button
-                                                    className="admin-btn-icon"
-                                                    title={user.enabled ? "Deactivate" : "Activate"}
+                                                    className={`admin-btn-icon ${user.enabled ? "admin-btn-delete" : "admin-btn-activate"}`}
+                                                    title={user.enabled ? "Disable user" : "Activate user"}
                                                     onClick={() => handleToggleStatus(user)}
                                                 >
-                                                    {user.enabled ? "Deactivate" : "Activate"}
+                                                    <i className={`bi ${user.enabled ? "bi-lock" : "bi-unlock"}`}></i>
                                                 </button>
 
                                             </div>

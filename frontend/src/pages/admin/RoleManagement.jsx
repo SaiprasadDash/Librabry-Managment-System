@@ -15,6 +15,26 @@ function RoleManagement() {
         description: ""
     });
 
+    const getRoleIcon = (roleName) => {
+        const icons = {
+            ADMIN: "bi-crown",
+            MANAGER: "bi-clipboard",
+            LIBRARIAN: "bi-book",
+            MEMBER: "bi-person"
+        };
+        return icons[roleName] || "bi-key";
+    };
+
+    const getRoleColor = (roleName) => {
+        const colors = {
+            ADMIN: "#DC2626",
+            MANAGER: "#D97706",
+            LIBRARIAN: "#7C3AED",
+            MEMBER: "#059669"
+        };
+        return colors[roleName] || "#6B7280";
+    };
+
     useEffect(() => {
         fetchRoles();
     }, []);
@@ -140,9 +160,14 @@ function RoleManagement() {
 
             <section className="admin-panel">
 
-                <h2 className="admin-panel-title">
-                    {editingRole ? "Edit Role" : "Create New Role"}
-                </h2>
+                <div className="admin-panel-header">
+                    <h2 className="admin-panel-title">
+                        {editingRole ? "Edit Role" : "Create New Role"}
+                    </h2>
+                    <span className="admin-panel-subtitle">
+                        {editingRole ? "Update role details" : "Define user permissions"}
+                    </span>
+                </div>
 
                 <form
                     onSubmit={handleSubmit}
@@ -223,18 +248,19 @@ function RoleManagement() {
 
             <section className="admin-panel">
 
-                <h2 className="admin-panel-title">
-                    All Roles ({roles.length})
-                </h2>
+                <div className="admin-panel-header">
+                    <h2 className="admin-panel-title">
+                        All Roles ({roles.length})
+                    </h2>
+                </div>
 
                 <div className="admin-table-wrapper">
 
-                    <table className="admin-table">
+                    <table className="admin-table admin-table-hover">
 
                         <thead>
                             <tr>
-                                <th>ID</th>
-                                <th>Role Name</th>
+                                <th>Role</th>
                                 <th>Description</th>
                                 <th>Status</th>
                                 <th>Created At</th>
@@ -246,22 +272,47 @@ function RoleManagement() {
 
                             {roles.length === 0 ? (
                                 <tr>
-                                    <td colSpan="6" style={{ textAlign: "center" }}>
-                                        No roles found
+                                    <td
+                                        colSpan="5"
+                                        className="admin-table-empty"
+                                    >
+                                        <div className="admin-empty-state">
+                                            <i className="bi bi-key admin-empty-icon"></i>
+                                            <p>No roles found</p>
+                                            <small>Create your first role to get started</small>
+                                        </div>
                                     </td>
                                 </tr>
                             ) : (
                                 roles.map((role) => (
                                     <tr key={role.id}>
 
-                                        <td>#{role.id}</td>
-
-                                        <td className="admin-book-title">
-                                            {role.name}
+                                        <td>
+                                            <div className="admin-role-cell">
+                                                <div
+                                                    className="admin-role-icon"
+                                                    style={{
+                                                        backgroundColor: getRoleColor(role.name) + "20",
+                                                        color: getRoleColor(role.name)
+                                                    }}
+                                                >
+                                                    <i className={`bi ${getRoleIcon(role.name)}`}></i>
+                                                </div>
+                                                <div>
+                                                    <div className="admin-role-name">
+                                                        {role.name}
+                                                    </div>
+                                                    <div className="admin-role-id">
+                                                        #{role.id}
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </td>
 
                                         <td>
-                                            {role.description || "-"}
+                                            <div className="admin-role-description">
+                                                {role.description || <span className="admin-text-muted">No description</span>}
+                                            </div>
                                         </td>
 
                                         <td>
@@ -286,8 +337,9 @@ function RoleManagement() {
                                                         className="admin-btn-icon admin-btn-edit"
                                                         onClick={() => handleEdit(role)}
                                                         disabled={!role.active}
+                                                        title="Edit role"
                                                     >
-                                                        Edit
+                                                        <i className="bi bi-pencil"></i>
                                                     </button>
                                                 )}
 
@@ -296,21 +348,23 @@ function RoleManagement() {
                                                         <button
                                                             className="admin-btn-icon admin-btn-delete"
                                                             onClick={() => handleDeactivate(role.id)}
+                                                            title="Deactivate role"
                                                         >
-                                                            Deactivate
+                                                            <i className="bi bi-lock"></i>
                                                         </button>
                                                     ) : (
                                                         <button
-                                                            className="admin-btn-icon"
+                                                            className="admin-btn-icon admin-btn-activate"
                                                             onClick={() => handleActivate(role.id)}
+                                                            title="Activate role"
                                                         >
-                                                            Activate
+                                                            <i className="bi bi-unlock"></i>
                                                         </button>
                                                     )
                                                 )}
 
                                                 {isSystemRole(role.name) && (
-                                                    <span>System role</span>
+                                                    <span className="admin-system-badge">System</span>
                                                 )}
 
                                             </div>
