@@ -73,19 +73,19 @@ public class BookController {
         return bookService.patchBook(id, request);
     }
 
-    @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Map<String, String>> deleteBook(
-            @PathVariable Long id) {
+    // @DeleteMapping("/{id}")
+    // @PreAuthorize("hasRole('ADMIN')")
+    // public ResponseEntity<Map<String, String>> deleteBook(
+    // @PathVariable Long id) {
 
-        bookService.deleteBook(id);
+    // bookService.deleteBook(id);
 
-        Map<String, String> response = Map.of(
-                "message", "Book deleted successfully",
-                "bookId", id.toString());
+    // Map<String, String> response = Map.of(
+    // "message", "Book deleted successfully",
+    // "bookId", id.toString());
 
-        return ResponseEntity.ok(response);
-    }
+    // return ResponseEntity.ok(response);
+    // }
 
     @GetMapping("/page")
     public Page<BookResponseDTO> getBooksWithPagination(
