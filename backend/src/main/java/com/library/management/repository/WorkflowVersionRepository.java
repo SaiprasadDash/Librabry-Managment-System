@@ -21,4 +21,8 @@ public interface WorkflowVersionRepository
     boolean existsByWorkflowDefinitionIdAndVersionNumber(
             Long workflowDefinitionId,
             Integer versionNumber);
+
+    Optional<WorkflowVersion> findFirstByWorkflowDefinition_WorkflowKeyAndStatusOrderByVersionNumberDesc(
+            String workflowKey,
+            WorkflowVersionStatus status);
 }

@@ -6,6 +6,7 @@ import com.library.management.dto.LoginRequestDTO;
 import com.library.management.dto.RegisterRequestDTO;
 import com.library.management.entity.Role;
 import com.library.management.entity.User;
+import com.library.management.repository.RoleRepository;
 import com.library.management.repository.UserRepository;
 
 import org.springframework.security.authentication.AuthenticationManager;
@@ -19,17 +20,20 @@ import java.util.Locale;
 public class AuthService {
 
         private final UserRepository userRepository;
+        private final RoleRepository roleRepository;
         private final PasswordEncoder passwordEncoder;
         private final JwtService jwtService;
         private final AuthenticationManager authenticationManager;
 
         public AuthService(
                         UserRepository userRepository,
+                        RoleRepository roleRepository,
                         PasswordEncoder passwordEncoder,
                         JwtService jwtService,
                         AuthenticationManager authenticationManager) {
 
                 this.userRepository = userRepository;
+                this.roleRepository = roleRepository;
                 this.passwordEncoder = passwordEncoder;
                 this.jwtService = jwtService;
                 this.authenticationManager = authenticationManager;
@@ -44,13 +48,16 @@ public class AuthService {
                                         "Email is already registered");
                 }
 
+                Role memberRole = roleRepository.findByName("MEMBER")
+                                .filter(Role::isActive)
+                                .orElseThrow(() -> new IllegalStateException(
+                                                "MEMBER role is not available"));
+
                 User user = new User();
                 user.setName(request.getName());
                 user.setEmail(email);
                 user.setPassword(passwordEncoder.encode(request.getPassword()));
-
-                // Public registration always creates MEMBER accounts.
-                user.setRole(Role.MEMBER);
+                user.setRole(memberRole);
                 user.setEnabled(true);
 
                 userRepository.save(user);
@@ -61,7 +68,7 @@ public class AuthService {
                                 "Registration successful",
                                 token,
                                 user.getEmail(),
-                                user.getRole().name());
+                                user.getRole().getName());
         }
 
         public AuthResponseDTO login(LoginRequestDTO request) {
@@ -82,6 +89,6 @@ public class AuthService {
                                 "Login successful",
                                 token,
                                 user.getEmail(),
-                                user.getRole().name());
+                                user.getRole().getName());
         }
 }

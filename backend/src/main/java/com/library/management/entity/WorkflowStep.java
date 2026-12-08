@@ -1,10 +1,13 @@
+
 package com.library.management.entity;
 
 import jakarta.persistence.*;
 
 @Entity
 @Table(name = "workflow_steps", uniqueConstraints = {
-        @UniqueConstraint(columnNames = { "workflow_version_id", "step_order" })
+        @UniqueConstraint(columnNames = {
+                "workflow_version_id", "step_order"
+        })
 })
 public class WorkflowStep {
 
@@ -19,8 +22,8 @@ public class WorkflowStep {
     @Column(name = "step_order", nullable = false)
     private Integer stepOrder;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "approver_role_id", nullable = false)
     private Role approverRole;
 
     @Column(length = 150)

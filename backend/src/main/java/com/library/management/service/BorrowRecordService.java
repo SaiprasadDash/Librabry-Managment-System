@@ -89,7 +89,7 @@ public class BorrowRecordService {
                 User member = userRepository.findById(memberId)
                                 .orElseThrow(() -> new ResourceNotFoundException("Member not found"));
 
-                if (member.getRole() != com.library.management.entity.Role.MEMBER) {
+                if (!"MEMBER".equals(member.getRole().getName())) {
                         throw new IllegalStateException("Selected user is not a member");
                 }
 

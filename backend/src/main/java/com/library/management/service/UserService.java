@@ -2,15 +2,18 @@
 package com.library.management.service;
 
 import com.library.management.dto.LibrarianRequestDTO;
+import com.library.management.dto.ManagerRequestDTO;
 import com.library.management.dto.UserResponseDTO;
+import com.library.management.dto.UserUpdateRequestDTO;
+
 import com.library.management.entity.Role;
 import com.library.management.entity.User;
+
+import com.library.management.repository.RoleRepository;
 import com.library.management.repository.UserRepository;
-import com.library.management.dto.ManagerRequestDTO;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import com.library.management.dto.UserUpdateRequestDTO;
 
 import java.util.List;
 
@@ -18,13 +21,16 @@ import java.util.List;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
 
     public UserService(
             UserRepository userRepository,
+            RoleRepository roleRepository,
             PasswordEncoder passwordEncoder) {
 
         this.userRepository = userRepository;
+        this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -35,15 +41,16 @@ public class UserService {
                     "Email is already registered");
         }
 
+        Role librarianRole = getActiveRole("LIBRARIAN");
+
         User librarian = new User();
 
         librarian.setName(request.name());
         librarian.setEmail(request.email());
-
         librarian.setPassword(
                 passwordEncoder.encode(request.password()));
 
-        librarian.setRole(Role.LIBRARIAN);
+        librarian.setRole(librarianRole);
         librarian.setEnabled(true);
 
         userRepository.save(librarian);
@@ -56,19 +63,23 @@ public class UserService {
         return userRepository.findAllMembersAndLibrarians();
     }
 
-    public UserResponseDTO updateUser(Long id, UserUpdateRequestDTO request) {
+    public UserResponseDTO updateUser(
+            Long id,
+            UserUpdateRequestDTO request) {
 
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("User not found with ID: " + id));
 
-        if (user.getRole() == Role.ADMIN) {
-            throw new RuntimeException("Admin account cannot be updated through this API");
+        if (isAdmin(user)) {
+            throw new RuntimeException(
+                    "Admin account cannot be updated through this API");
         }
 
         userRepository.findByEmail(request.email())
                 .filter(existingUser -> !existingUser.getId().equals(id))
                 .ifPresent(existingUser -> {
-                    throw new IllegalArgumentException("Email is already registered");
+                    throw new IllegalArgumentException(
+                            "Email is already registered");
                 });
 
         user.setName(request.name());
@@ -88,7 +99,10 @@ public class UserService {
 
     public List<UserResponseDTO> getAllMembers() {
 
-        return userRepository.findByRoleIn(List.of(Role.MEMBER))
+        Role memberRole = roleRepository.findByName("MEMBER")
+                .orElseThrow(() -> new IllegalStateException("MEMBER role not found"));
+
+        return userRepository.findByRoleIn(List.of(memberRole))
                 .stream()
                 .filter(User::isEnabled)
                 .map(user -> new UserResponseDTO(
@@ -106,7 +120,7 @@ public class UserService {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("User not found with ID: " + id));
 
-        if (user.getRole() == Role.ADMIN) {
+        if (isAdmin(user)) {
             throw new RuntimeException(
                     "Admin account cannot be disabled through this API");
         }
@@ -124,15 +138,16 @@ public class UserService {
                     "Email is already registered");
         }
 
+        Role managerRole = getActiveRole("MANAGER");
+
         User manager = new User();
 
         manager.setName(request.name());
         manager.setEmail(request.email());
-
         manager.setPassword(
                 passwordEncoder.encode(request.password()));
 
-        manager.setRole(Role.MANAGER);
+        manager.setRole(managerRole);
         manager.setEnabled(true);
 
         userRepository.save(manager);
@@ -145,7 +160,7 @@ public class UserService {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("User not found with ID: " + id));
 
-        if (user.getRole() == Role.ADMIN) {
+        if (isAdmin(user)) {
             throw new RuntimeException("Admin user not found");
         }
 
@@ -156,5 +171,17 @@ public class UserService {
                 user.getRole(),
                 user.isEnabled(),
                 user.getCreatedAt());
+    }
+
+    private Role getActiveRole(String roleName) {
+
+        return roleRepository.findByName(roleName)
+                .filter(Role::isActive)
+                .orElseThrow(() -> new IllegalStateException(
+                        roleName + " role is not available"));
+    }
+
+    private boolean isAdmin(User user) {
+        return "ADMIN".equals(user.getRole().getName());
     }
 }

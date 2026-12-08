@@ -8,6 +8,7 @@ import com.library.management.entity.Role;
 import com.library.management.repository.BookRepository;
 import com.library.management.repository.BorrowRecordRepository;
 import com.library.management.repository.UserRepository;
+import com.library.management.repository.RoleRepository;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -16,98 +17,102 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.TemporalAdjusters;
-import java.util.List;
-
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 public class AdminDashboardService {
 
-    private final BookRepository bookRepository;
-    private final UserRepository userRepository;
-    private final BorrowRecordRepository borrowRecordRepository;
-    private final FineCalculationService fineCalculationService;
+        private final BookRepository bookRepository;
+        private final UserRepository userRepository;
+        private final BorrowRecordRepository borrowRecordRepository;
+        private final FineCalculationService fineCalculationService;
+        private final RoleRepository roleRepository;
 
-    public AdminDashboardResponseDTO getDashboard() {
+        public AdminDashboardResponseDTO getDashboard() {
 
-        LocalDate today = LocalDate.now();
+                LocalDate today = LocalDate.now();
 
-        // Books added this month
-        LocalDateTime monthStart = today
-                .withDayOfMonth(1)
-                .atStartOfDay();
+                // Books added this month
+                LocalDateTime monthStart = today
+                                .withDayOfMonth(1)
+                                .atStartOfDay();
 
-        long booksAddedThisMonth = bookRepository.countByCreatedAtGreaterThanEqual(monthStart);
+                long booksAddedThisMonth = bookRepository.countByCreatedAtGreaterThanEqual(monthStart);
 
-        // Members
-        long totalMembers = userRepository.countByRole(Role.MEMBER);
+                // Members: retrieve the role from the database
+                Role memberRole = roleRepository.findByName("MEMBER")
+                                .orElseThrow(() -> new IllegalStateException(
+                                                "MEMBER role not found"));
 
-        LocalDateTime weekStart = today
-                .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-                .atStartOfDay();
+                long totalMembers = userRepository.countByRole(memberRole);
 
-        LocalDateTime nextWeekStart = weekStart.plusWeeks(1);
+                LocalDateTime weekStart = today
+                                .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                                .atStartOfDay();
 
-        long membersJoinedThisWeek = userRepository.countByRoleAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
-                Role.MEMBER,
-                weekStart,
-                nextWeekStart);
+                LocalDateTime nextWeekStart = weekStart.plusWeeks(1);
 
-        // Borrowed books
-        long booksBorrowed = borrowRecordRepository.countByStatus(BorrowStatus.BORROWED);
+                long membersJoinedThisWeek = userRepository.countByRoleAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+                                memberRole,
+                                weekStart,
+                                nextWeekStart);
 
-        // Overdue books and pending fines
-        List<BorrowRecord> overdueRecords = borrowRecordRepository.findByStatusAndDueDateBefore(
-                BorrowStatus.BORROWED,
-                today);
+                // Borrowed books
+                long booksBorrowed = borrowRecordRepository.countByStatus(BorrowStatus.BORROWED);
 
-        long overdueBooks = overdueRecords.size();
+                // Overdue books and pending fines
+                List<BorrowRecord> overdueRecords = borrowRecordRepository.findByStatusAndDueDateBefore(
+                                BorrowStatus.BORROWED,
+                                today);
 
-        double pendingFines = overdueRecords.stream()
-                .mapToDouble(fineCalculationService::calculateFine)
-                .sum();
+                long overdueBooks = overdueRecords.size();
 
-        // Total book copies
-        long totalBooks = bookRepository.findAll().stream()
-                .mapToLong(book -> book.getTotalCopies() == null
-                        ? 0
-                        : book.getTotalCopies())
-                .sum();
+                double pendingFines = overdueRecords.stream()
+                                .mapToDouble(fineCalculationService::calculateFine)
+                                .sum();
 
-        // Recent 5 borrowings
-        List<AdminDashboardResponseDTO.RecentBorrowing> recentBorrowings = borrowRecordRepository
-                .findTop5ByOrderByBorrowDateDesc()
-                .stream()
-                .map(record -> new AdminDashboardResponseDTO.RecentBorrowing(
-                        record.getBook().getTitle(),
-                        record.getUser().getName(),
-                        record.getBorrowDate(),
-                        record.getDueDate(),
-                        record.getStatus() == BorrowStatus.BORROWED
-                                && record.getDueDate().isBefore(today)
-                                        ? "OVERDUE"
-                                        : record.getStatus().name()))
-                .toList();
+                // Total book copies
+                long totalBooks = bookRepository.findAll().stream()
+                                .mapToLong(book -> book.getTotalCopies() == null
+                                                ? 0
+                                                : book.getTotalCopies())
+                                .sum();
 
-        // Overdue books list
-        List<AdminDashboardResponseDTO.OverdueBook> overdueBooksList = overdueRecords.stream()
-                .map(record -> new AdminDashboardResponseDTO.OverdueBook(
-                        record.getBook().getTitle(),
-                        record.getUser().getName(),
-                        ChronoUnit.DAYS.between(record.getDueDate(), today),
-                        fineCalculationService.calculateFine(record)))
-                .toList();
+                // Recent 5 borrowings
+                List<AdminDashboardResponseDTO.RecentBorrowing> recentBorrowings = borrowRecordRepository
+                                .findTop5ByOrderByBorrowDateDesc()
+                                .stream()
+                                .map(record -> new AdminDashboardResponseDTO.RecentBorrowing(
+                                                record.getBook().getTitle(),
+                                                record.getUser().getName(),
+                                                record.getBorrowDate(),
+                                                record.getDueDate(),
+                                                record.getStatus() == BorrowStatus.BORROWED
+                                                                && record.getDueDate().isBefore(today)
+                                                                                ? "OVERDUE"
+                                                                                : record.getStatus().name()))
+                                .toList();
 
-        return new AdminDashboardResponseDTO(
-                totalBooks,
-                booksAddedThisMonth,
-                totalMembers,
-                membersJoinedThisWeek,
-                booksBorrowed,
-                overdueBooks,
-                pendingFines,
-                recentBorrowings,
-                overdueBooksList);
-    }
+                // Overdue books list
+                List<AdminDashboardResponseDTO.OverdueBook> overdueBooksList = overdueRecords.stream()
+                                .map(record -> new AdminDashboardResponseDTO.OverdueBook(
+                                                record.getBook().getTitle(),
+                                                record.getUser().getName(),
+                                                ChronoUnit.DAYS.between(record.getDueDate(), today),
+                                                fineCalculationService.calculateFine(record)))
+                                .toList();
+
+                return new AdminDashboardResponseDTO(
+                                totalBooks,
+                                booksAddedThisMonth,
+                                totalMembers,
+                                membersJoinedThisWeek,
+                                booksBorrowed,
+                                overdueBooks,
+                                pendingFines,
+                                recentBorrowings,
+                                overdueBooksList);
+        }
 }

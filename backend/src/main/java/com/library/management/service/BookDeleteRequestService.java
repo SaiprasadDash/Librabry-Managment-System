@@ -27,6 +27,7 @@ public class BookDeleteRequestService {
         private final BookRepository bookRepository;
         private final UserRepository userRepository;
         private final BookService bookService;
+        private final WorkflowInstanceService workflowInstanceService;
 
         @Transactional
         public void requestBookDeletion(
@@ -61,7 +62,12 @@ public class BookDeleteRequestService {
                 deleteRequest.setReason(request.reason());
                 deleteRequest.setStatus(DeleteRequestStatus.PENDING);
 
-                requestRepository.save(deleteRequest);
+                // Save the request first so it receives a database ID
+                BookDeleteRequest savedRequest = requestRepository.save(deleteRequest);
+
+                // Start its approval workflow
+                workflowInstanceService.startBookDeletionWorkflow(
+                                savedRequest.getId());
         }
 
         @Transactional

@@ -1,21 +1,27 @@
+
 package com.library.management.service;
 
 import com.library.management.dto.WorkflowDefinitionRequestDTO;
 import com.library.management.dto.WorkflowStepRequestDTO;
 import com.library.management.dto.WorkflowStepsRequestDTO;
+
 import com.library.management.entity.Role;
 import com.library.management.entity.WorkflowDefinition;
 import com.library.management.entity.WorkflowStep;
 import com.library.management.entity.WorkflowVersion;
 import com.library.management.entity.WorkflowVersionStatus;
+
+import com.library.management.repository.RoleRepository;
 import com.library.management.repository.WorkflowDefinitionRepository;
 import com.library.management.repository.WorkflowStepRepository;
 import com.library.management.repository.WorkflowVersionRepository;
 
-import org.springframework.transaction.annotation.Transactional;
+import com.library.management.workflow.WorkflowDeploymentService;
 
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -27,28 +33,34 @@ public class WorkflowConfigurationService {
     private final WorkflowVersionRepository workflowVersionRepository;
     private final WorkflowDefinitionRepository workflowDefinitionRepository;
     private final WorkflowStepRepository workflowStepRepository;
+    private final WorkflowDeploymentService workflowDeploymentService;
+    private final RoleRepository roleRepository;
 
     public WorkflowConfigurationService(
             WorkflowDefinitionRepository workflowDefinitionRepository,
             WorkflowVersionRepository workflowVersionRepository,
-            WorkflowStepRepository workflowStepRepository) {
+            WorkflowStepRepository workflowStepRepository,
+            WorkflowDeploymentService workflowDeploymentService,
+            RoleRepository roleRepository) {
 
         this.workflowDefinitionRepository = workflowDefinitionRepository;
         this.workflowVersionRepository = workflowVersionRepository;
         this.workflowStepRepository = workflowStepRepository;
+        this.workflowDeploymentService = workflowDeploymentService;
+        this.roleRepository = roleRepository;
     }
 
     public void validateWorkflowSteps(List<WorkflowStepRequestDTO> steps) {
 
-        Set<Role> usedRoles = new HashSet<>();
+        Set<Long> usedRoleIds = new HashSet<>();
 
         for (WorkflowStepRequestDTO step : steps) {
 
-            validateApproverRole(step.approverRole());
+            Role role = getEligibleApproverRole(step.approverRoleId());
 
-            if (!usedRoles.add(step.approverRole())) {
+            if (!usedRoleIds.add(role.getId())) {
                 throw new IllegalArgumentException(
-                        "Duplicate approver role: " + step.approverRole());
+                        "Duplicate approver role: " + role.getName());
             }
         }
     }
@@ -128,16 +140,20 @@ public class WorkflowConfigurationService {
 
             WorkflowStepRequestDTO stepRequest = request.steps().get(i);
 
+            Role approverRole = getEligibleApproverRole(
+                    stepRequest.approverRoleId());
+
             WorkflowStep step = new WorkflowStep();
 
             step.setWorkflowVersion(version);
             step.setStepOrder(i + 1);
-            step.setApproverRole(stepRequest.approverRole());
+            step.setApproverRole(approverRole);
+
             step.setStepName(
                     stepRequest.stepName() != null
                             && !stepRequest.stepName().isBlank()
                                     ? stepRequest.stepName()
-                                    : stepRequest.approverRole() + " Approval");
+                                    : approverRole.getName() + " Approval");
 
             steps.add(step);
         }
@@ -165,7 +181,7 @@ public class WorkflowConfigurationService {
                     "Cannot publish a workflow without approval steps");
         }
 
-        Set<Role> usedRoles = new HashSet<>();
+        Set<Long> usedRoleIds = new HashSet<>();
 
         for (int i = 0; i < steps.size(); i++) {
 
@@ -176,25 +192,69 @@ public class WorkflowConfigurationService {
                         "Workflow step order is invalid");
             }
 
-            validateApproverRole(step.getApproverRole());
+            Role role = step.getApproverRole();
 
-            if (!usedRoles.add(step.getApproverRole())) {
+            validateApproverRole(role);
+
+            if (!usedRoleIds.add(role.getId())) {
                 throw new IllegalArgumentException(
-                        "Duplicate approver role: " + step.getApproverRole());
+                        "Duplicate approver role: " + role.getName());
             }
         }
     }
 
-    private static final Set<Role> ALLOWED_APPROVER_ROLES = Set.of(
-            Role.ADMIN,
-            Role.MANAGER,
-            Role.LIBRARIAN);
+    @Transactional
+    public WorkflowVersion publishWorkflow(Long versionId) {
+
+        // Step 1: Validate the draft and its approval steps
+        validateDraftForPublishing(versionId);
+
+        // Step 2: Retrieve the workflow version
+        WorkflowVersion version = workflowVersionRepository
+                .findById(versionId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Workflow version not found"));
+
+        // Step 3: Mark the version as published
+        version.setStatus(WorkflowVersionStatus.PUBLISHED);
+        version.setPublishedAt(LocalDateTime.now());
+
+        workflowVersionRepository.save(version);
+
+        // Step 4: Deploy the generated BPMN process to Flowable
+        workflowDeploymentService.deployWorkflow(versionId);
+
+        // Step 5: Return the published version
+        return version;
+    }
+
+    private Role getEligibleApproverRole(Long roleId) {
+
+        Role role = roleRepository.findById(roleId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Approver role not found: " + roleId));
+
+        validateApproverRole(role);
+
+        return role;
+    }
 
     public void validateApproverRole(Role role) {
 
-        if (!ALLOWED_APPROVER_ROLES.contains(role)) {
+        if (role == null) {
             throw new IllegalArgumentException(
-                    "Invalid approver role: " + role);
+                    "Approver role is required");
+        }
+
+        if (!role.isActive()) {
+            throw new IllegalArgumentException(
+                    "Inactive role cannot be used as an approver: "
+                            + role.getName());
+        }
+
+        if ("MEMBER".equalsIgnoreCase(role.getName())) {
+            throw new IllegalArgumentException(
+                    "MEMBER role cannot be used as an approver");
         }
     }
 }
