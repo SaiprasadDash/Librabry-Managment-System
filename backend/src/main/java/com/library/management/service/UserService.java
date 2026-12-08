@@ -20,168 +20,168 @@ import java.util.List;
 @Service
 public class UserService {
 
-    private final UserRepository userRepository;
-    private final RoleRepository roleRepository;
-    private final PasswordEncoder passwordEncoder;
+        private final UserRepository userRepository;
+        private final RoleRepository roleRepository;
+        private final PasswordEncoder passwordEncoder;
 
-    public UserService(
-            UserRepository userRepository,
-            RoleRepository roleRepository,
-            PasswordEncoder passwordEncoder) {
+        public UserService(
+                        UserRepository userRepository,
+                        RoleRepository roleRepository,
+                        PasswordEncoder passwordEncoder) {
 
-        this.userRepository = userRepository;
-        this.roleRepository = roleRepository;
-        this.passwordEncoder = passwordEncoder;
-    }
-
-    public String createLibrarian(LibrarianRequestDTO request) {
-
-        if (userRepository.existsByEmail(request.email())) {
-            throw new IllegalArgumentException(
-                    "Email is already registered");
+                this.userRepository = userRepository;
+                this.roleRepository = roleRepository;
+                this.passwordEncoder = passwordEncoder;
         }
 
-        Role librarianRole = getActiveRole("LIBRARIAN");
+        public String createLibrarian(LibrarianRequestDTO request) {
 
-        User librarian = new User();
+                if (userRepository.existsByEmail(request.email())) {
+                        throw new IllegalArgumentException(
+                                        "Email is already registered");
+                }
 
-        librarian.setName(request.name());
-        librarian.setEmail(request.email());
-        librarian.setPassword(
-                passwordEncoder.encode(request.password()));
+                Role librarianRole = getActiveRole("LIBRARIAN");
 
-        librarian.setRole(librarianRole);
-        librarian.setEnabled(true);
+                User librarian = new User();
 
-        userRepository.save(librarian);
+                librarian.setName(request.name());
+                librarian.setEmail(request.email());
+                librarian.setPassword(
+                                passwordEncoder.encode(request.password()));
 
-        return "Librarian account created successfully";
-    }
+                librarian.setRole(librarianRole);
+                librarian.setEnabled(true);
 
-    // Get all members and librarians
-    public List<UserResponseDTO> getAllUsers() {
-        return userRepository.findAllMembersAndLibrarians();
-    }
+                userRepository.save(librarian);
 
-    public UserResponseDTO updateUser(
-            Long id,
-            UserUpdateRequestDTO request) {
-
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("User not found with ID: " + id));
-
-        if (isAdmin(user)) {
-            throw new RuntimeException(
-                    "Admin account cannot be updated through this API");
+                return "Librarian account created successfully";
         }
 
-        userRepository.findByEmail(request.email())
-                .filter(existingUser -> !existingUser.getId().equals(id))
-                .ifPresent(existingUser -> {
-                    throw new IllegalArgumentException(
-                            "Email is already registered");
-                });
-
-        user.setName(request.name());
-        user.setEmail(request.email());
-        user.setEnabled(request.enabled());
-
-        User updatedUser = userRepository.save(user);
-
-        return new UserResponseDTO(
-                updatedUser.getId(),
-                updatedUser.getName(),
-                updatedUser.getEmail(),
-                updatedUser.getRole(),
-                updatedUser.isEnabled(),
-                updatedUser.getCreatedAt());
-    }
-
-    public List<UserResponseDTO> getAllMembers() {
-
-        Role memberRole = roleRepository.findByName("MEMBER")
-                .orElseThrow(() -> new IllegalStateException("MEMBER role not found"));
-
-        return userRepository.findByRoleIn(List.of(memberRole))
-                .stream()
-                .filter(User::isEnabled)
-                .map(user -> new UserResponseDTO(
-                        user.getId(),
-                        user.getName(),
-                        user.getEmail(),
-                        user.getRole(),
-                        user.isEnabled(),
-                        user.getCreatedAt()))
-                .toList();
-    }
-
-    public String disableUser(Long id) {
-
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("User not found with ID: " + id));
-
-        if (isAdmin(user)) {
-            throw new RuntimeException(
-                    "Admin account cannot be disabled through this API");
+        // Get all members and librarians
+        public List<UserResponseDTO> getAllUsers() {
+                return userRepository.findAllMembersAndLibrarians();
         }
 
-        user.setEnabled(false);
-        userRepository.save(user);
+        public UserResponseDTO updateUser(
+                        Long id,
+                        UserUpdateRequestDTO request) {
 
-        return "User disabled successfully";
-    }
+                User user = userRepository.findById(id)
+                                .orElseThrow(() -> new RuntimeException("User not found with ID: " + id));
 
-    public String createManager(ManagerRequestDTO request) {
+                if (isAdmin(user)) {
+                        throw new RuntimeException(
+                                        "Admin account cannot be updated through this API");
+                }
 
-        if (userRepository.existsByEmail(request.email())) {
-            throw new IllegalArgumentException(
-                    "Email is already registered");
+                userRepository.findByEmail(request.email())
+                                .filter(existingUser -> !existingUser.getId().equals(id))
+                                .ifPresent(existingUser -> {
+                                        throw new IllegalArgumentException(
+                                                        "Email is already registered");
+                                });
+
+                user.setName(request.name());
+                user.setEmail(request.email());
+                user.setEnabled(request.enabled());
+
+                User updatedUser = userRepository.save(user);
+
+                return new UserResponseDTO(
+                                updatedUser.getId(),
+                                updatedUser.getName(),
+                                updatedUser.getEmail(),
+                                updatedUser.getRole(),
+                                updatedUser.isEnabled(),
+                                updatedUser.getCreatedAt());
         }
 
-        Role managerRole = getActiveRole("MANAGER");
+        public List<UserResponseDTO> getAllMembers() {
 
-        User manager = new User();
+                Role memberRole = roleRepository.findByName("MEMBER")
+                                .orElseThrow(() -> new IllegalStateException("MEMBER role not found"));
 
-        manager.setName(request.name());
-        manager.setEmail(request.email());
-        manager.setPassword(
-                passwordEncoder.encode(request.password()));
-
-        manager.setRole(managerRole);
-        manager.setEnabled(true);
-
-        userRepository.save(manager);
-
-        return "Manager account created successfully";
-    }
-
-    public UserResponseDTO getUserById(Long id) {
-
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("User not found with ID: " + id));
-
-        if (isAdmin(user)) {
-            throw new RuntimeException("Admin user not found");
+                return userRepository.findByRoleIn(List.of(memberRole))
+                                .stream()
+                                .filter(User::isEnabled)
+                                .map(user -> new UserResponseDTO(
+                                                user.getId(),
+                                                user.getName(),
+                                                user.getEmail(),
+                                                user.getRole(),
+                                                user.isEnabled(),
+                                                user.getCreatedAt()))
+                                .toList();
         }
 
-        return new UserResponseDTO(
-                user.getId(),
-                user.getName(),
-                user.getEmail(),
-                user.getRole(),
-                user.isEnabled(),
-                user.getCreatedAt());
-    }
+        public String disableUser(Long id) {
 
-    private Role getActiveRole(String roleName) {
+                User user = userRepository.findById(id)
+                                .orElseThrow(() -> new RuntimeException("User not found with ID: " + id));
 
-        return roleRepository.findByName(roleName)
-                .filter(Role::isActive)
-                .orElseThrow(() -> new IllegalStateException(
-                        roleName + " role is not available"));
-    }
+                if (isAdmin(user)) {
+                        throw new RuntimeException(
+                                        "Admin account cannot be disabled through this API");
+                }
 
-    private boolean isAdmin(User user) {
-        return "ADMIN".equals(user.getRole().getName());
-    }
+                user.setEnabled(false);
+                userRepository.save(user);
+
+                return "User disabled successfully";
+        }
+
+        public String createManager(ManagerRequestDTO request) {
+
+                if (userRepository.existsByEmail(request.email())) {
+                        throw new IllegalArgumentException(
+                                        "Email is already registered");
+                }
+
+                Role managerRole = getActiveRole("MANAGER");
+
+                User manager = new User();
+
+                manager.setName(request.name());
+                manager.setEmail(request.email());
+                manager.setPassword(
+                                passwordEncoder.encode(request.password()));
+
+                manager.setRole(managerRole);
+                manager.setEnabled(true);
+
+                userRepository.save(manager);
+
+                return "Manager account created successfully";
+        }
+
+        public UserResponseDTO getUserById(Long id) {
+
+                User user = userRepository.findById(id)
+                                .orElseThrow(() -> new RuntimeException("User not found with ID: " + id));
+
+                if (isAdmin(user)) {
+                        throw new RuntimeException("Admin user not found");
+                }
+
+                return new UserResponseDTO(
+                                user.getId(),
+                                user.getName(),
+                                user.getEmail(),
+                                user.getRole(),
+                                user.isEnabled(),
+                                user.getCreatedAt());
+        }
+
+        private Role getActiveRole(String roleName) {
+
+                return roleRepository.findByName(roleName)
+                                .filter(Role::isActive)
+                                .orElseThrow(() -> new IllegalStateException(
+                                                roleName + " role is not available"));
+        }
+
+        private boolean isAdmin(User user) {
+                return "ADMIN".equals(user.getRole().getName());
+        }
 }

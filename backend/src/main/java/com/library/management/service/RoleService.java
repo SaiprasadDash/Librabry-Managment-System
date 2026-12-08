@@ -4,6 +4,9 @@ import com.library.management.dto.RoleRequestDTO;
 import com.library.management.dto.RoleResponseDTO;
 import com.library.management.entity.Role;
 import com.library.management.repository.RoleRepository;
+import com.library.management.repository.WorkflowStepRepository;
+import com.library.management.entity.WorkflowVersionStatus;
+import com.library.management.repository.UserRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,9 +18,17 @@ import java.util.Locale;
 public class RoleService {
 
     private final RoleRepository roleRepository;
+    private final WorkflowStepRepository workflowStepRepository;
+    private final UserRepository userRepository;
 
-    public RoleService(RoleRepository roleRepository) {
+    public RoleService(
+            RoleRepository roleRepository,
+            WorkflowStepRepository workflowStepRepository,
+            UserRepository userRepository) {
+
         this.roleRepository = roleRepository;
+        this.workflowStepRepository = workflowStepRepository;
+        this.userRepository = userRepository;
     }
 
     @Transactional
@@ -84,6 +95,22 @@ public class RoleService {
                     "System role names cannot be changed");
         }
 
+        if (nameChanged && userRepository.countByRole(role) > 0) {
+
+            throw new IllegalStateException(
+                    "Cannot rename a role assigned to existing users");
+        }
+
+        if (nameChanged &&
+                workflowStepRepository
+                        .existsByApproverRole_IdAndWorkflowVersion_Status(
+                                roleId,
+                                WorkflowVersionStatus.PUBLISHED)) {
+
+            throw new IllegalStateException(
+                    "Cannot rename a role used in a published workflow");
+        }
+
         if (nameChanged &&
                 roleRepository.existsByNameIgnoreCase(newName)) {
 
@@ -113,7 +140,36 @@ public class RoleService {
                     "System roles cannot be deactivated");
         }
 
+        if (userRepository.countByRole(role) > 0) {
+
+            throw new IllegalStateException(
+                    "Cannot deactivate a role assigned to existing users");
+        }
+
+        if (workflowStepRepository
+                .existsByApproverRole_IdAndWorkflowVersion_Status(
+                        roleId,
+                        WorkflowVersionStatus.PUBLISHED)) {
+
+            throw new IllegalStateException(
+                    "Cannot deactivate a role used in a published workflow");
+        }
+
         role.setActive(false);
+
+        Role updatedRole = roleRepository.save(role);
+
+        return convertToDTO(updatedRole);
+    }
+
+    @Transactional
+    public RoleResponseDTO activateRole(Long roleId) {
+
+        Role role = roleRepository.findById(roleId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Role not found: " + roleId));
+
+        role.setActive(true);
 
         Role updatedRole = roleRepository.save(role);
 

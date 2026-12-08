@@ -52,4 +52,12 @@ public class RoleController {
         return ResponseEntity.ok(
                 roleService.deactivateRole(roleId));
     }
+
+    @PostMapping("/{roleId}/activate")
+    public ResponseEntity<RoleResponseDTO> activateRole(
+            @PathVariable Long roleId) {
+
+        return ResponseEntity.ok(
+                roleService.activateRole(roleId));
+    }
 }

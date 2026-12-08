@@ -15,7 +15,11 @@ public interface WorkflowStepRepository
 
         void deleteByWorkflowVersionId(Long workflowVersionId);
 
-        boolean existsByApproverRoleIdAndWorkflowVersionStatus(
+        // boolean existsByApproverRoleIdAndWorkflowVersionStatus(
+        // Long roleId,
+        // WorkflowVersionStatus status);
+
+        boolean existsByApproverRole_IdAndWorkflowVersion_Status(
                         Long roleId,
                         WorkflowVersionStatus status);
 }
