@@ -5,7 +5,10 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "workflow_instances")
+@Table(name = "workflow_instances", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_workflow_business_reference", columnNames = { "business_type",
+                "business_reference_id" })
+})
 public class WorkflowInstance {
 
     @Id

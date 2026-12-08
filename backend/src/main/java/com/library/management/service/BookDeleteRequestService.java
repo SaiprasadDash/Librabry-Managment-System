@@ -10,9 +10,9 @@ import com.library.management.exception.ResourceNotFoundException;
 import com.library.management.repository.BookDeleteRequestRepository;
 import com.library.management.repository.BookRepository;
 import com.library.management.repository.UserRepository;
-import com.library.management.dto.BookDeleteReviewDTO;
+// import com.library.management.dto.BookDeleteReviewDTO;
 import org.springframework.transaction.annotation.Transactional;
-import java.time.LocalDateTime;
+// import java.time.LocalDateTime;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
@@ -70,49 +70,51 @@ public class BookDeleteRequestService {
                                 savedRequest.getId());
         }
 
-        @Transactional
-        public void reviewDeletionRequest(Long requestId, BookDeleteReviewDTO review) {
+        // @Transactional
+        // public void reviewDeletionRequest(Long requestId, BookDeleteReviewDTO review)
+        // {
 
-                BookDeleteRequest deleteRequest = requestRepository.findById(requestId)
-                                .orElseThrow(() -> new ResourceNotFoundException(
-                                                "Deletion request not found with ID: " + requestId));
+        // BookDeleteRequest deleteRequest = requestRepository.findById(requestId)
+        // .orElseThrow(() -> new ResourceNotFoundException(
+        // "Deletion request not found with ID: " + requestId));
 
-                if (deleteRequest.getStatus() != DeleteRequestStatus.PENDING) {
-                        throw new IllegalStateException(
-                                        "This deletion request has already been reviewed.");
-                }
+        // if (deleteRequest.getStatus() != DeleteRequestStatus.PENDING) {
+        // throw new IllegalStateException(
+        // "This deletion request has already been reviewed.");
+        // }
 
-                Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        // Authentication authentication =
+        // SecurityContextHolder.getContext().getAuthentication();
 
-                User admin = userRepository.findByEmail(authentication.getName())
-                                .orElseThrow(() -> new ResourceNotFoundException(
-                                                "Logged-in admin not found"));
+        // User admin = userRepository.findByEmail(authentication.getName())
+        // .orElseThrow(() -> new ResourceNotFoundException(
+        // "Logged-in admin not found"));
 
-                if (review.status() == DeleteRequestStatus.APPROVED) {
+        // if (review.status() == DeleteRequestStatus.APPROVED) {
 
-                        Long bookId = deleteRequest.getRequestedBookId();
+        // Long bookId = deleteRequest.getRequestedBookId();
 
-                        // Remove the book relationship from request history.
-                        requestRepository.detachBookReferences(bookId);
+        // // Remove the book relationship from request history.
+        // requestRepository.detachBookReferences(bookId);
 
-                        // Reuse the existing deletion method and its safety checks.
-                        bookService.deleteBook(bookId);
+        // // Reuse the existing deletion method and its safety checks.
+        // bookService.deleteBook(bookId);
 
-                        deleteRequest.setBook(null);
+        // deleteRequest.setBook(null);
 
-                } else if (review.status() == DeleteRequestStatus.REJECTED) {
+        // } else if (review.status() == DeleteRequestStatus.REJECTED) {
 
-                        // Keep the book. Only update the request status.
+        // // Keep the book. Only update the request status.
 
-                } else {
-                        throw new IllegalArgumentException(
-                                        "Only APPROVED or REJECTED status is allowed.");
-                }
+        // } else {
+        // throw new IllegalArgumentException(
+        // "Only APPROVED or REJECTED status is allowed.");
+        // }
 
-                deleteRequest.setStatus(review.status());
-                deleteRequest.setReviewedBy(admin);
-                deleteRequest.setReviewedAt(LocalDateTime.now());
+        // deleteRequest.setStatus(review.status());
+        // deleteRequest.setReviewedBy(admin);
+        // deleteRequest.setReviewedAt(LocalDateTime.now());
 
-                requestRepository.save(deleteRequest);
-        }
+        // requestRepository.save(deleteRequest);
+        // }
 }

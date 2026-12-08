@@ -5,6 +5,7 @@ const menuItems = [
     { to: "/admin/books", label: "Manage Books" },
     { to: "/admin/authors-categories", label: "Authors & Categories" },
     { to: "/admin/users", label: "Librarians & Members" },
+    { to: "/admin/roles", label: "Manage Roles" },
     { to: "/admin/borrowings", label: "Borrowing Records" },
     { to: "/admin/overdue", label: "Overdue & Fines" },
     { to: "/admin/delete-requests", label: "Delete Requests" },

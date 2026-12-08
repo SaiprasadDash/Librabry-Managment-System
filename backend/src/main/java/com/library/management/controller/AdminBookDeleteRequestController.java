@@ -10,12 +10,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import com.library.management.dto.BookDeleteReviewDTO;
-import com.library.management.service.BookDeleteRequestService;
-import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
-import java.util.Map;
-
 import java.util.List;
 
 @RestController
@@ -24,7 +18,6 @@ import java.util.List;
 public class AdminBookDeleteRequestController {
 
         private final BookDeleteRequestRepository requestRepository;
-        private final BookDeleteRequestService bookDeleteRequestService;
 
         @GetMapping
         @PreAuthorize("hasRole('ADMIN')")
@@ -75,15 +68,15 @@ public class AdminBookDeleteRequestController {
                 return ResponseEntity.ok(requests);
         }
 
-        @PatchMapping("/{requestId}")
-        @PreAuthorize("hasRole('ADMIN')")
-        public ResponseEntity<Map<String, String>> reviewRequest(
-                        @PathVariable Long requestId,
-                        @Valid @RequestBody BookDeleteReviewDTO review) {
+        // @PatchMapping("/{requestId}")
+        // @PreAuthorize("hasRole('ADMIN')")
+        // public ResponseEntity<Map<String, String>> reviewRequest(
+        // @PathVariable Long requestId,
+        // @Valid @RequestBody BookDeleteReviewDTO review) {
 
-                bookDeleteRequestService.reviewDeletionRequest(requestId, review);
+        // bookDeleteRequestService.reviewDeletionRequest(requestId, review);
 
-                return ResponseEntity.ok(
-                                Map.of("message", "Deletion request reviewed successfully"));
-        }
+        // return ResponseEntity.ok(
+        // Map.of("message", "Deletion request reviewed successfully"));
+        // }
 }

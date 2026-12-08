@@ -26,6 +26,7 @@ import LibrarianReturnBooks from "../pages/librarian/ReturnBooks";
 import LibrarianBorrowingHistory from "../pages/librarian/BorrowingHistory";
 import LibrarianOverdueBooks from "../pages/librarian/OverdueBooks";
 import LibrarianFineManagement from "../pages/librarian/FineManagement";
+import RoleManagement from "../pages/admin/RoleManagement";
 
 import ProtectedRoute from "./ProtectedRoute";
 import PublicRoute from "./PublicRoute";
@@ -73,19 +74,20 @@ function RootRouter() {
                         </Route>
                     </Route>
 
-                    {/* Admin Routes */}
-                    <Route element={<RoleRoute allowedRoles={["ADMIN"]} />}>
-                        <Route path="/admin" element={<AdminLayout />}>
-                            <Route index element={<Navigate to="/admin/dashboard" replace />} />
-                            <Route path="dashboard" element={<AdminDashboard />} />
-                            <Route path="books" element={<BookManagement />} />
-                            <Route path="authors-categories" element={<AuthorsCategories />} />
-                            <Route path="users" element={<UserManagement />} />
-                            <Route path="borrowings" element={<BorrowingRecords />} />
-                            <Route path="overdue" element={<OverdueFines />} />
-                            <Route path="delete-requests" element={<BookDeleteRequests />} />
-                        </Route>
-                    </Route>
+{/* Admin Routes */}
+<Route element={<RoleRoute allowedRoles={["ADMIN"]} />}>
+    <Route path="/admin" element={<AdminLayout />}>
+        <Route index element={<Navigate to="/admin/dashboard" replace />} />
+        <Route path="dashboard" element={<AdminDashboard />} />
+        <Route path="books" element={<BookManagement />} />
+        <Route path="authors-categories" element={<AuthorsCategories />} />
+        <Route path="users" element={<UserManagement />} />
+        <Route path="roles" element={<RoleManagement />} />
+        <Route path="borrowings" element={<BorrowingRecords />} />
+        <Route path="overdue" element={<OverdueFines />} />
+        <Route path="delete-requests" element={<BookDeleteRequests />} />
+    </Route>
+</Route>
 
                     {/* Librarian Routes */}
                     <Route element={<RoleRoute allowedRoles={["LIBRARIAN"]} />}>
