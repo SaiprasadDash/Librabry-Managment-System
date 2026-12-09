@@ -30,6 +30,7 @@ import RoleManagement from "../pages/admin/RoleManagement";
 import WorkflowManagement from "../pages/admin/WorkflowManagement";
 import MyApprovals from "../pages/approvals/MyApprovals";
 import ApprovalLayout from "../pages/approvals/inc/ApprovalLayout";
+import AdminDeletionApprovals from "../pages/admin/AdminDeletionApprovals";
 
 import ProtectedRoute from "./ProtectedRoute";
 import PublicRoute from "./PublicRoute";
@@ -98,6 +99,7 @@ function RootRouter() {
                             <Route path="overdue" element={<OverdueFines />} />
                             <Route path="delete-requests" element={<BookDeleteRequests />} />
                             <Route path="workflows" element={<WorkflowManagement />} />
+                            <Route path="deletion-approvals" element={<AdminDeletionApprovals />} />
                         </Route>
                     </Route>
 

@@ -56,7 +56,13 @@ function MyApprovals() {
 
     // Approve or reject a request
     const handleDecision = async () => {
-        if (!selectedTask || !selectedDecision) return;
+        if (
+            !selectedTask ||
+            !selectedDecision ||
+            processingTask !== null
+        ) {
+            return;
+        }
 
         const taskId = selectedTask.taskId;
         const action = selectedDecision;
@@ -66,9 +72,11 @@ function MyApprovals() {
             setError("");
             setSuccess("");
 
-            await apiconnect.postData(
+            const res = await apiconnect.postData(
                 `/api/workflow-tasks/${taskId}/${action}`
             );
+
+            console.log(res);
 
             setSuccess(
                 action === "approve"
@@ -406,11 +414,10 @@ function MyApprovals() {
 
                             <button
                                 type="button"
-                                className={`admin-btn ${
-                                    selectedDecision === "approve"
+                                className={`admin-btn ${selectedDecision === "approve"
                                         ? "admin-btn-return"
                                         : "admin-btn-delete"
-                                }`}
+                                    }`}
                                 onClick={handleDecision}
                                 disabled={processingTask !== null}
                             >

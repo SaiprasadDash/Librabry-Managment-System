@@ -10,6 +10,7 @@ const menuItems = [
     { to: "/admin/overdue", label: "Overdue & Fines" },
     { to: "/admin/delete-requests", label: "Delete Requests" },
     { to: "/admin/workflows", label: "Manage Workflows" },
+    { to: "/admin/deletion-approvals", label: "Deletion Approvals" },
 ];
 
 function Sidebar() {

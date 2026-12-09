@@ -15,7 +15,7 @@ function WorkflowManagement() {
     const [selectedRoleId, setSelectedRoleId] = useState("");
 
     const [workflowForm, setWorkflowForm] = useState({
-        workflowKey: "",
+        workflowKey: "BOOK_DELETION",
         name: ""
     });
 
@@ -125,7 +125,8 @@ function WorkflowManagement() {
             setSuccess("");
 
             const payload = {
-                workflowKey: workflowForm.workflowKey.trim().toUpperCase(),
+                // workflowKey: workflowForm.workflowKey.trim().toUpperCase(),
+                workflowKey: "BOOK_DELETION",
                 name: workflowForm.name.trim()
             };
 
@@ -451,18 +452,20 @@ function WorkflowManagement() {
 
                                 <input
                                     type="text"
-                                    value={workflowForm.workflowKey}
-                                    onChange={(e) =>
-                                        setWorkflowForm({
-                                            ...workflowForm,
-                                            workflowKey: e.target.value
-                                                .toUpperCase()
-                                                .replace(/[^A-Z0-9_]/g, "")
-                                        })
-                                    }
-                                    placeholder="BOOK_DELETION"
-                                    maxLength="100"
-                                    required
+                                    value="BOOK_DELETION"
+                                    className="form-control"
+                                    // onChange={(e) =>
+                                    //     setWorkflowForm({
+                                    //         ...workflowForm,
+                                    //         workflowKey: e.target.value
+                                    //             .toUpperCase()
+                                    //             .replace(/[^A-Z0-9_]/g, "")
+                                    //     })
+                                    // }
+                                    // placeholder="BOOK_DELETION"
+                                    // maxLength="100"
+                                    // required
+                                    readOnly
                                 />
                             </div>
 

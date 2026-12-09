@@ -94,13 +94,13 @@ public class WorkflowTaskService {
         return tasks.stream()
                 .filter(task -> task.getTaskDefinitionKey()
                         .startsWith("approvalTask_"))
-                .map(this::convertToPendingTask)
+                .map(task -> convertToPendingTask(task, user.getId()))
                 .filter(task -> task != null)
                 .toList();
     }
 
     // Convert Flowable task into application response
-    private PendingWorkflowTask convertToPendingTask(Task task) {
+    private PendingWorkflowTask convertToPendingTask(Task task, Long currentUserId) {
 
         WorkflowInstance workflowInstance = workflowInstanceRepository
                 .findByProcessInstanceId(task.getProcessInstanceId())
@@ -119,6 +119,11 @@ public class WorkflowTaskService {
                 || request.getStatus() != DeleteRequestStatus.PENDING) {
             return null;
         }
+
+        // Do not show a request to the person who submitted it
+        // if (request.getRequestedBy().getId().equals(currentUserId)) {
+        // return null;
+        // }
 
         return new PendingWorkflowTask(
                 task.getId(),
@@ -192,10 +197,10 @@ public class WorkflowTaskService {
         }
 
         // Prevent the requester from approving or rejecting their own request
-        if (request.getRequestedBy().getId().equals(user.getId())) {
-            throw new IllegalStateException(
-                    "You cannot review your own deletion request");
-        }
+        // if (request.getRequestedBy().getId().equals(user.getId())) {
+        // throw new IllegalStateException(
+        // "You cannot review your own deletion request");
+        // }
 
         // Complete the Flowable task with the approval decision
         taskService.complete(
