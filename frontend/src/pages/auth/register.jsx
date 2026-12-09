@@ -67,6 +67,7 @@ function Register() {
 
             // Redirect based on role (registration typically creates MEMBER)
             const role = result.role;
+
             if (role === "MEMBER") {
                 navigate("/member/home");
             } else if (role === "ADMIN") {
@@ -74,7 +75,8 @@ function Register() {
             } else if (role === "LIBRARIAN") {
                 navigate("/librarian/dashboard");
             } else {
-                navigate("/home");
+                // MANAGER, SENIOR LIB and other dynamic roles
+                navigate("/approvals");
             }
         } catch (err) {
             const data = err.response?.data;

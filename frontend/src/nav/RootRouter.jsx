@@ -28,6 +28,8 @@ import LibrarianOverdueBooks from "../pages/librarian/OverdueBooks";
 import LibrarianFineManagement from "../pages/librarian/FineManagement";
 import RoleManagement from "../pages/admin/RoleManagement";
 import WorkflowManagement from "../pages/admin/WorkflowManagement";
+import MyApprovals from "../pages/approvals/MyApprovals";
+import ApprovalLayout from "../pages/approvals/inc/ApprovalLayout";
 
 import ProtectedRoute from "./ProtectedRoute";
 import PublicRoute from "./PublicRoute";
@@ -62,6 +64,14 @@ function RootRouter() {
 
                 {/* Protected Routes */}
                 <Route element={<ProtectedRoute />}>
+
+                    {/* Common Approval Dashboard */}
+                    <Route element={<RoleRoute nonAdmin={true} />}>
+                        <Route path="/approvals" element={<ApprovalLayout />}>
+                            <Route index element={<MyApprovals />} />
+                        </Route>
+                    </Route>
+
 
                     {/* Member Routes */}
                     <Route element={<RoleRoute allowedRoles={["MEMBER"]} />}>

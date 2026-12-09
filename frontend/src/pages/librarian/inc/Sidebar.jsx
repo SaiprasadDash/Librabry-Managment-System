@@ -9,6 +9,7 @@ const menuItems = [
     { to: "/librarian/history", label: "Borrowing History" },
     { to: "/librarian/overdue", label: "Overdue Books" },
     { to: "/librarian/fines", label: "Fine Management" },
+    { to: "/approvals", label: "Approvals" },
 ];
 
 function Sidebar() {

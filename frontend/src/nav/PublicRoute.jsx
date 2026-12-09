@@ -17,7 +17,7 @@ function PublicRoute({ children }) {
         } else if (effectiveRole === "LIBRARIAN") {
             return <Navigate to="/librarian/dashboard" replace />;
         } else {
-            return <Navigate to="/home" replace />;
+            return <Navigate to="/approvals" replace />;
         }
     }
 
