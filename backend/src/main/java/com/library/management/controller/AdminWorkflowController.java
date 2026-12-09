@@ -25,95 +25,120 @@ import java.util.List;
 @PreAuthorize("hasRole('ADMIN')")
 public class AdminWorkflowController {
 
-    private final WorkflowConfigurationService workflowConfigurationService;
-    private final WorkflowDefinitionRepository workflowDefinitionRepository;
-    private final WorkflowVersionRepository workflowVersionRepository;
-    private final WorkflowStepRepository workflowStepRepository;
+        private final WorkflowConfigurationService workflowConfigurationService;
+        private final WorkflowDefinitionRepository workflowDefinitionRepository;
+        private final WorkflowVersionRepository workflowVersionRepository;
+        private final WorkflowStepRepository workflowStepRepository;
 
-    public AdminWorkflowController(
-            WorkflowConfigurationService workflowConfigurationService,
-            WorkflowDefinitionRepository workflowDefinitionRepository,
-            WorkflowVersionRepository workflowVersionRepository,
-            WorkflowStepRepository workflowStepRepository) {
+        public AdminWorkflowController(
+                        WorkflowConfigurationService workflowConfigurationService,
+                        WorkflowDefinitionRepository workflowDefinitionRepository,
+                        WorkflowVersionRepository workflowVersionRepository,
+                        WorkflowStepRepository workflowStepRepository) {
 
-        this.workflowConfigurationService = workflowConfigurationService;
-        this.workflowDefinitionRepository = workflowDefinitionRepository;
-        this.workflowVersionRepository = workflowVersionRepository;
-        this.workflowStepRepository = workflowStepRepository;
-    }
+                this.workflowConfigurationService = workflowConfigurationService;
+                this.workflowDefinitionRepository = workflowDefinitionRepository;
+                this.workflowVersionRepository = workflowVersionRepository;
+                this.workflowStepRepository = workflowStepRepository;
+        }
 
-    // 1. Create workflow definition
-    @PostMapping
-    public ResponseEntity<WorkflowDefinition> createWorkflow(
-            @Valid @RequestBody WorkflowDefinitionRequestDTO request) {
+        // 1. Create workflow definition
+        @PostMapping
+        public ResponseEntity<WorkflowDefinition> createWorkflow(
+                        @Valid @RequestBody WorkflowDefinitionRequestDTO request) {
 
-        WorkflowDefinition definition = workflowConfigurationService.createWorkflow(request);
+                WorkflowDefinition definition = workflowConfigurationService.createWorkflow(request);
 
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(definition);
-    }
+                return ResponseEntity.status(HttpStatus.CREATED).body(definition);
+        }
 
-    // 2. Create draft workflow version
-    @PostMapping("/{workflowId}/versions")
-    public ResponseEntity<WorkflowVersion> createDraftVersion(
-            @PathVariable Long workflowId) {
+        // 2. Create a new draft version
+        @PostMapping("/{workflowId}/versions")
+        public ResponseEntity<WorkflowVersion> createDraftVersion(
+                        @PathVariable Long workflowId) {
 
-        WorkflowVersion version = workflowConfigurationService.createDraftVersion(workflowId);
+                WorkflowVersion version = workflowConfigurationService.createDraftVersion(workflowId);
 
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(version);
-    }
+                return ResponseEntity.status(HttpStatus.CREATED).body(version);
+        }
 
-    // 3. Configure approval steps
-    @PutMapping("/versions/{versionId}/steps")
-    public ResponseEntity<List<WorkflowStep>> configureDraftSteps(
-            @PathVariable Long versionId,
-            @Valid @RequestBody WorkflowStepsRequestDTO request) {
+        // 3. Configure approval steps
+        @PutMapping("/versions/{versionId}/steps")
+        public ResponseEntity<List<WorkflowStep>> configureDraftSteps(
+                        @PathVariable Long versionId,
+                        @Valid @RequestBody WorkflowStepsRequestDTO request) {
 
-        List<WorkflowStep> steps = workflowConfigurationService.configureDraftSteps(
-                versionId, request);
+                List<WorkflowStep> steps = workflowConfigurationService.configureDraftSteps(versionId, request);
 
-        return ResponseEntity.ok(steps);
-    }
+                return ResponseEntity.ok(steps);
+        }
 
-    // 4. Publish workflow version
-    @PostMapping("/versions/{versionId}/publish")
-    public ResponseEntity<WorkflowVersion> publishWorkflow(
-            @PathVariable Long versionId) {
+        // 4. Publish workflow version
+        @PostMapping("/versions/{versionId}/publish")
+        public ResponseEntity<WorkflowVersion> publishWorkflow(
+                        @PathVariable Long versionId) {
 
-        WorkflowVersion version = workflowConfigurationService.publishWorkflow(versionId);
+                WorkflowVersion version = workflowConfigurationService.publishWorkflow(versionId);
 
-        return ResponseEntity.ok(version);
-    }
+                return ResponseEntity.ok(version);
+        }
 
-    // 5. List all workflow definitions
-    @GetMapping
-    public ResponseEntity<List<WorkflowDefinition>> getAllWorkflows() {
+        // 5. Delete an unpublished draft version
+        @DeleteMapping("/versions/{versionId}")
+        public ResponseEntity<Void> deleteDraftVersion(
+                        @PathVariable Long versionId) {
 
-        return ResponseEntity.ok(
-                workflowDefinitionRepository.findAll());
-    }
+                workflowConfigurationService.deleteDraftVersion(versionId);
 
-    // 6. Get versions of a workflow
-    @GetMapping("/{workflowId}/versions")
-    public ResponseEntity<List<WorkflowVersion>> getWorkflowVersions(
-            @PathVariable Long workflowId) {
+                return ResponseEntity.noContent().build();
+        }
 
-        List<WorkflowVersion> versions = workflowVersionRepository
-                .findByWorkflowDefinitionIdOrderByVersionNumberDesc(
-                        workflowId);
+        // 6. Deactivate a workflow
+        @PatchMapping("/{workflowId}/deactivate")
+        public ResponseEntity<Void> deactivateWorkflow(
+                        @PathVariable Long workflowId) {
 
-        return ResponseEntity.ok(versions);
-    }
+                workflowConfigurationService.deactivateWorkflow(workflowId);
 
-    // 7. Get approval steps of a version
-    @GetMapping("/versions/{versionId}/steps")
-    public ResponseEntity<List<WorkflowStep>> getWorkflowSteps(
-            @PathVariable Long versionId) {
+                return ResponseEntity.noContent().build();
+        }
 
-        List<WorkflowStep> steps = workflowStepRepository
-                .findByWorkflowVersionIdOrderByStepOrderAsc(versionId);
+        // 7. Reactivate a workflow
+        @PatchMapping("/{workflowId}/activate")
+        public ResponseEntity<Void> activateWorkflow(
+                        @PathVariable Long workflowId) {
 
-        return ResponseEntity.ok(steps);
-    }
+                workflowConfigurationService.activateWorkflow(workflowId);
+
+                return ResponseEntity.noContent().build();
+        }
+
+        // 8. List all workflow definitions
+        @GetMapping
+        public ResponseEntity<List<WorkflowDefinition>> getAllWorkflows() {
+
+                return ResponseEntity.ok(workflowDefinitionRepository.findAll());
+        }
+
+        // 9. Get versions of a workflow
+        @GetMapping("/{workflowId}/versions")
+        public ResponseEntity<List<WorkflowVersion>> getWorkflowVersions(
+                        @PathVariable Long workflowId) {
+
+                List<WorkflowVersion> versions = workflowVersionRepository
+                                .findByWorkflowDefinitionIdOrderByVersionNumberDesc(
+                                                workflowId);
+
+                return ResponseEntity.ok(versions);
+        }
+
+        // 10. Get approval steps of a version
+        @GetMapping("/versions/{versionId}/steps")
+        public ResponseEntity<List<WorkflowStep>> getWorkflowSteps(
+                        @PathVariable Long versionId) {
+
+                List<WorkflowStep> steps = workflowStepRepository.findByWorkflowVersionIdOrderByStepOrderAsc(versionId);
+
+                return ResponseEntity.ok(steps);
+        }
 }

@@ -228,6 +228,65 @@ public class WorkflowConfigurationService {
         return version;
     }
 
+    // 8. Delete an unpublished draft version
+    @Transactional
+    public void deleteDraftVersion(Long versionId) {
+
+        WorkflowVersion version = workflowVersionRepository
+                .findById(versionId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Workflow version not found"));
+
+        if (version.getStatus() != WorkflowVersionStatus.DRAFT) {
+            throw new IllegalArgumentException(
+                    "Only unpublished draft versions can be deleted");
+        }
+
+        // Delete the draft's approval steps first
+        workflowStepRepository.deleteByWorkflowVersionId(versionId);
+
+        // Then delete the draft version
+        workflowVersionRepository.delete(version);
+    }
+
+    // 9. Deactivate a workflow
+    @Transactional
+    public void deactivateWorkflow(Long workflowId) {
+
+        WorkflowDefinition definition = workflowDefinitionRepository
+                .findById(workflowId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Workflow definition not found"));
+
+        if (!definition.isActive()) {
+            throw new IllegalArgumentException(
+                    "Workflow is already inactive");
+        }
+
+        definition.setActive(false);
+
+        workflowDefinitionRepository.save(definition);
+    }
+
+    // 10. Reactivate a workflow
+    @Transactional
+    public void activateWorkflow(Long workflowId) {
+
+        WorkflowDefinition definition = workflowDefinitionRepository
+                .findById(workflowId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Workflow definition not found"));
+
+        if (definition.isActive()) {
+            throw new IllegalArgumentException(
+                    "Workflow is already active");
+        }
+
+        definition.setActive(true);
+
+        workflowDefinitionRepository.save(definition);
+    }
+
     private Role getEligibleApproverRole(Long roleId) {
 
         Role role = roleRepository.findById(roleId)
