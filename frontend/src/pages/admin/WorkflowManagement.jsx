@@ -12,7 +12,6 @@ function WorkflowManagement() {
     const [selectedVersionId, setSelectedVersionId] = useState("");
 
     const [steps, setSteps] = useState([]);
-    const [selectedRoleId, setSelectedRoleId] = useState("");
 
     const [workflowForm, setWorkflowForm] = useState({
         workflowKey: "BOOK_DELETION",
@@ -32,10 +31,10 @@ function WorkflowManagement() {
             FINE_PAYMENT: "bi-currency-dollar",
             DEFAULT: "bi-diagram-3"
         };
+
         return icons[workflowKey] || "bi-diagram-3";
     };
 
-    // Only active, non-MEMBER roles can approve workflows.
     const eligibleRoles = useMemo(
         () => roles.filter(
             (role) => role.active && role.name !== "MEMBER"
@@ -57,6 +56,11 @@ function WorkflowManagement() {
         loadInitialData();
     }, []);
 
+    const getErrorMessage = (err, fallback) =>
+        err.response?.data?.message ||
+        err.response?.data?.error ||
+        fallback;
+
     const loadInitialData = async () => {
         try {
             setLoading(true);
@@ -72,8 +76,7 @@ function WorkflowManagement() {
         } catch (err) {
             console.error(err);
             setError(
-                err.response?.data?.message ||
-                "Failed to load workflows and roles."
+                getErrorMessage(err, "Failed to load workflows and roles.")
             );
         } finally {
             setLoading(false);
@@ -89,9 +92,12 @@ function WorkflowManagement() {
             setVersions(data || []);
             setSelectedVersionId("");
             setSteps([]);
+
+            return data || [];
         } catch (err) {
             console.error(err);
             setError("Failed to load workflow versions.");
+            return [];
         }
     };
 
@@ -116,6 +122,12 @@ function WorkflowManagement() {
         }
     };
 
+    const refreshWorkflows = async () => {
+        const data = await apiconnect.getData("/api/admin/workflows");
+        setWorkflows(data || []);
+    };
+
+    // CREATE WORKFLOW
     const handleWorkflowSubmit = async (e) => {
         e.preventDefault();
 
@@ -125,7 +137,6 @@ function WorkflowManagement() {
             setSuccess("");
 
             const payload = {
-                // workflowKey: workflowForm.workflowKey.trim().toUpperCase(),
                 workflowKey: "BOOK_DELETION",
                 name: workflowForm.name.trim()
             };
@@ -135,34 +146,33 @@ function WorkflowManagement() {
                 payload
             );
 
-            setSuccess("Workflow created successfully.");
-
             setWorkflowForm({
-                workflowKey: "",
+                workflowKey: "BOOK_DELETION",
                 name: ""
             });
 
-            const updatedWorkflows = await apiconnect.getData(
-                "/api/admin/workflows"
-            );
-
-            setWorkflows(updatedWorkflows || []);
+            await refreshWorkflows();
 
             if (created?.id) {
                 setSelectedWorkflowId(String(created.id));
                 await loadVersions(created.id);
             }
+
+            setSuccess("Workflow created successfully.");
         } catch (err) {
             console.error(err);
             setError(
-                err.response?.data?.message ||
-                "Failed to create workflow. Check whether the workflow key already exists."
+                getErrorMessage(
+                    err,
+                    "Failed to create workflow. Check whether the workflow key already exists."
+                )
             );
         } finally {
             setSaving(false);
         }
     };
 
+    // SELECT WORKFLOW
     const handleWorkflowChange = async (e) => {
         const workflowId = e.target.value;
 
@@ -178,6 +188,7 @@ function WorkflowManagement() {
         }
     };
 
+    // SELECT VERSION
     const handleVersionChange = async (e) => {
         const versionId = e.target.value;
 
@@ -191,9 +202,15 @@ function WorkflowManagement() {
         }
     };
 
+    // CREATE NEW DRAFT VERSION
     const handleCreateDraft = async () => {
         if (!selectedWorkflowId) {
             setError("Please select a workflow first.");
+            return;
+        }
+
+        if (!selectedWorkflow?.active) {
+            setError("Reactivate this workflow before creating a new draft.");
             return;
         }
 
@@ -214,91 +231,109 @@ function WorkflowManagement() {
                 setSteps([]);
             }
 
-            setSuccess("Draft version created successfully.");
+            setSuccess("New draft version created successfully.");
         } catch (err) {
             console.error(err);
             setError(
-                err.response?.data?.message ||
-                "Failed to create draft version."
+                getErrorMessage(err, "Failed to create draft version.")
             );
         } finally {
             setSaving(false);
         }
     };
 
-    const handleAddStep = () => {
-        if (!selectedRoleId) {
-            setError("Please select a role.");
+    // DELETE DRAFT VERSION
+    const handleDeleteDraft = async () => {
+        if (!selectedVersionId || !isDraft) {
+            setError("Select an unpublished draft before deleting.");
             return;
         }
 
-        const alreadyAdded = steps.some(
-            (step) =>
-                String(step.approverRoleId) === String(selectedRoleId)
+        const confirmed = window.confirm(
+            `Are you sure you want to permanently delete version v${selectedVersion.versionNumber}? This action cannot be undone.`
         );
 
-        if (alreadyAdded) {
-            setError("This role is already included in the workflow.");
+        if (!confirmed) {
             return;
         }
 
-        const role = eligibleRoles.find(
-            (item) => String(item.id) === String(selectedRoleId)
-        );
+        try {
+            setSaving(true);
+            setError("");
+            setSuccess("");
 
-        if (!role) {
-            setError("Selected role is not available.");
+            await apiconnect.deleteData(
+                `/api/admin/workflows/versions/${selectedVersionId}`
+            );
+
+            await loadVersions(selectedWorkflowId);
+
+            setSuccess("Draft version deleted successfully.");
+        } catch (err) {
+            console.error(err);
+            setError(
+                getErrorMessage(
+                    err,
+                    "Failed to delete draft version."
+                )
+            );
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    // DEACTIVATE / REACTIVATE WORKFLOW
+    const handleToggleWorkflowStatus = async () => {
+        if (!selectedWorkflow) {
+            setError("Please select a workflow first.");
             return;
         }
 
-        setSteps((previous) => [
-            ...previous,
-            {
-                approverRoleId: role.id,
-                stepName: `${role.name} Approval`
-            }
-        ]);
+        const currentlyActive = selectedWorkflow.active;
 
-        setSelectedRoleId("");
-        setError("");
-        setSuccess("");
-    };
+        const action = currentlyActive ? "deactivate" : "activate";
 
-    const handleRemoveStep = (index) => {
-        setSteps((previous) =>
-            previous.filter((_, stepIndex) => stepIndex !== index)
+        const confirmed = window.confirm(
+            currentlyActive
+                ? "Deactivate this workflow? New requests will no longer use it. Existing requests will continue."
+                : "Reactivate this workflow? New requests will be allowed to use it again."
         );
-    };
 
-    const handleMoveStep = (index, direction) => {
-        const newIndex = index + direction;
-
-        if (newIndex < 0 || newIndex >= steps.length) {
+        if (!confirmed) {
             return;
         }
 
-        setSteps((previous) => {
-            const updated = [...previous];
+        try {
+            setSaving(true);
+            setError("");
+            setSuccess("");
 
-            [updated[index], updated[newIndex]] = [
-                updated[newIndex],
-                updated[index]
-            ];
+            await apiconnect.patchData(
+                `/api/admin/workflows/${selectedWorkflowId}/${action}`,
+                {}
+            );
 
-            return updated;
-        });
+            await refreshWorkflows();
+
+            setSuccess(
+                currentlyActive
+                    ? "Workflow deactivated successfully."
+                    : "Workflow reactivated successfully."
+            );
+        } catch (err) {
+            console.error(err);
+            setError(
+                getErrorMessage(
+                    err,
+                    `Failed to ${action} workflow.`
+                )
+            );
+        } finally {
+            setSaving(false);
+        }
     };
 
-    const handleStepNameChange = (index, value) => {
-        setSteps((previous) =>
-            previous.map((step, stepIndex) =>
-                stepIndex === index
-                    ? { ...step, stepName: value }
-                    : step
-            )
-        );
-    };
-
+    // SAVE APPROVAL STEPS
     const handleSaveDraft = async () => {
         if (!selectedVersionId || !isDraft) {
             setError("Please select a draft version first.");
@@ -333,17 +368,22 @@ function WorkflowManagement() {
         } catch (err) {
             console.error(err);
             setError(
-                err.response?.data?.message ||
-                "Failed to save workflow steps."
+                getErrorMessage(err, "Failed to save workflow steps.")
             );
         } finally {
             setSaving(false);
         }
     };
 
+    // PUBLISH WORKFLOW VERSION
     const handlePublish = async () => {
         if (!selectedVersionId || !isDraft) {
             setError("Select a draft version before publishing.");
+            return;
+        }
+
+        if (!selectedWorkflow?.active) {
+            setError("Reactivate this workflow before publishing.");
             return;
         }
 
@@ -353,7 +393,7 @@ function WorkflowManagement() {
         }
 
         const confirmed = window.confirm(
-            "Are you sure you want to publish this workflow version? Published versions cannot be edited."
+            "Publish this workflow version? Published versions cannot be edited. Existing requests will continue using their original version."
         );
 
         if (!confirmed) {
@@ -365,31 +405,32 @@ function WorkflowManagement() {
             setError("");
             setSuccess("");
 
+            const publishedVersionId = selectedVersionId;
+
             await apiconnect.postData(
-                `/api/admin/workflows/versions/${selectedVersionId}/publish`,
+                `/api/admin/workflows/versions/${publishedVersionId}/publish`,
                 {}
             );
 
             await loadVersions(selectedWorkflowId);
 
-            setSuccess("Workflow published successfully.");
+            setSelectedVersionId(String(publishedVersionId));
+            await loadSteps(publishedVersionId);
+
+            setSuccess(
+                "Workflow published successfully. New requests will use this version."
+            );
         } catch (err) {
             console.error(err);
             setError(
-                err.response?.data?.message ||
-                "Failed to publish workflow. Make sure all approval steps are valid and saved."
+                getErrorMessage(
+                    err,
+                    "Failed to publish workflow. Make sure all approval steps are valid and saved."
+                )
             );
         } finally {
             setSaving(false);
         }
-    };
-
-    const getRoleName = (roleId) => {
-        const role = roles.find(
-            (item) => String(item.id) === String(roleId)
-        );
-
-        return role?.name || "Unknown Role";
     };
 
     if (loading) {
@@ -403,20 +444,25 @@ function WorkflowManagement() {
     return (
         <div className="admin-dashboard">
 
-            {/* Header */}
+            {/* HEADER */}
             <div className="admin-dashboard-header">
                 <h1>
                     <i className="bi bi-diagram-3"></i>
                     Workflow Management
                 </h1>
-                <p>Create and manage approval workflows for library operations</p>
+                <p>
+                    Create, configure, publish and manage approval workflows
+                    for library operations.
+                </p>
             </div>
 
             {error && (
                 <div className="admin-error">
                     <i className="bi bi-exclamation-circle"></i>
                     {error}
-                    <button onClick={() => setError(null)}><i className="bi bi-x"></i></button>
+                    <button onClick={() => setError("")}>
+                        <i className="bi bi-x"></i>
+                    </button>
                 </div>
             )}
 
@@ -424,17 +470,18 @@ function WorkflowManagement() {
                 <div className="admin-success">
                     <i className="bi bi-check-circle"></i>
                     {success}
-                    <button onClick={() => setSuccess(null)}><i className="bi bi-x"></i></button>
+                    <button onClick={() => setSuccess("")}>
+                        <i className="bi bi-x"></i>
+                    </button>
                 </div>
             )}
 
-            {/* Main Grid Layout */}
             <div className="admin-workflow-grid">
 
-                {/* Left Column */}
+                {/* LEFT COLUMN */}
                 <div className="admin-workflow-left">
 
-                    {/* Create Workflow Card */}
+                    {/* CREATE WORKFLOW */}
                     <section className="admin-panel admin-panel-compact">
                         <div className="admin-panel-header">
                             <h2 className="admin-panel-title">
@@ -449,29 +496,16 @@ function WorkflowManagement() {
                         >
                             <div className="admin-form-group">
                                 <label>Workflow Key *</label>
-
                                 <input
                                     type="text"
                                     value="BOOK_DELETION"
                                     className="form-control"
-                                    // onChange={(e) =>
-                                    //     setWorkflowForm({
-                                    //         ...workflowForm,
-                                    //         workflowKey: e.target.value
-                                    //             .toUpperCase()
-                                    //             .replace(/[^A-Z0-9_]/g, "")
-                                    //     })
-                                    // }
-                                    // placeholder="BOOK_DELETION"
-                                    // maxLength="100"
-                                    // required
                                     readOnly
                                 />
                             </div>
 
                             <div className="admin-form-group">
                                 <label>Workflow Name *</label>
-
                                 <input
                                     type="text"
                                     value={workflowForm.name}
@@ -498,7 +532,7 @@ function WorkflowManagement() {
                         </form>
                     </section>
 
-                    {/* All Workflows Card */}
+                    {/* ALL WORKFLOWS */}
                     <section className="admin-panel">
                         <div className="admin-panel-header">
                             <h2 className="admin-panel-title">
@@ -514,16 +548,14 @@ function WorkflowManagement() {
                                         <th>Workflow</th>
                                         <th>Key</th>
                                         <th>Versions</th>
+                                        <th>Status</th>
                                     </tr>
                                 </thead>
 
                                 <tbody>
                                     {workflows.length === 0 ? (
                                         <tr>
-                                            <td
-                                                colSpan="3"
-                                                className="admin-table-empty"
-                                            >
+                                            <td colSpan="4" className="admin-table-empty">
                                                 <div className="admin-empty-state admin-empty-state-compact">
                                                     <i className="bi bi-diagram-3 admin-empty-icon"></i>
                                                     <p>No workflows</p>
@@ -536,6 +568,10 @@ function WorkflowManagement() {
                                                 key={workflow.id}
                                                 onClick={() => {
                                                     setSelectedWorkflowId(String(workflow.id));
+                                                    setSelectedVersionId("");
+                                                    setSteps([]);
+                                                    setError("");
+                                                    setSuccess("");
                                                     loadVersions(workflow.id);
                                                 }}
                                                 style={{ cursor: "pointer" }}
@@ -562,6 +598,14 @@ function WorkflowManagement() {
                                                         {workflow.versionCount || 0}
                                                     </span>
                                                 </td>
+
+                                                <td>
+                                                    <span
+                                                        className={`admin-badge admin-badge-${workflow.active ? "active" : "inactive"}`}
+                                                    >
+                                                        {workflow.active ? "ACTIVE" : "INACTIVE"}
+                                                    </span>
+                                                </td>
                                             </tr>
                                         ))
                                     )}
@@ -569,13 +613,11 @@ function WorkflowManagement() {
                             </table>
                         </div>
                     </section>
-
                 </div>
 
-                {/* Right Column */}
+                {/* RIGHT COLUMN */}
                 <div className="admin-workflow-right">
 
-                    {/* Configure Workflow Card */}
                     <section className="admin-panel">
                         <div className="admin-panel-header">
                             <h2 className="admin-panel-title">
@@ -594,10 +636,7 @@ function WorkflowManagement() {
                                 <option value="">-- Select Workflow --</option>
 
                                 {workflows.map((workflow) => (
-                                    <option
-                                        key={workflow.id}
-                                        value={workflow.id}
-                                    >
+                                    <option key={workflow.id} value={workflow.id}>
                                         {workflow.name} ({workflow.workflowKey})
                                     </option>
                                 ))}
@@ -616,6 +655,32 @@ function WorkflowManagement() {
                                 </div>
 
                                 <div className="admin-form-group">
+                                    <label>Workflow Status</label>
+                                    <div>
+                                        <span
+                                            className={`admin-badge admin-badge-${selectedWorkflow.active ? "active" : "inactive"}`}
+                                        >
+                                            {selectedWorkflow.active ? "ACTIVE" : "INACTIVE"}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                {/* DEACTIVATE / REACTIVATE */}
+                                <button
+                                    type="button"
+                                    className={`admin-btn ${selectedWorkflow.active ? "admin-btn-secondary" : "admin-btn-primary"} admin-btn-full`}
+                                    onClick={handleToggleWorkflowStatus}
+                                    disabled={saving}
+                                >
+                                    <i className={`bi ${selectedWorkflow.active ? "bi-pause-circle" : "bi-play-circle"}`}></i>
+                                    {saving
+                                        ? "Please wait..."
+                                        : selectedWorkflow.active
+                                            ? "Deactivate Workflow"
+                                            : "Reactivate Workflow"}
+                                </button>
+
+                                <div className="admin-form-group" style={{ marginTop: "20px" }}>
                                     <label>Select Version</label>
 
                                     <select
@@ -625,32 +690,35 @@ function WorkflowManagement() {
                                         <option value="">-- Select Version --</option>
 
                                         {versions.map((version) => (
-                                            <option
-                                                key={version.id}
-                                                value={version.id}
-                                            >
+                                            <option key={version.id} value={version.id}>
                                                 v{version.versionNumber} - {version.status}
                                             </option>
                                         ))}
                                     </select>
                                 </div>
 
+                                {/* CREATE NEW DRAFT */}
                                 <button
                                     type="button"
                                     className="admin-btn admin-btn-primary admin-btn-full"
                                     onClick={handleCreateDraft}
-                                    disabled={saving}
+                                    disabled={saving || !selectedWorkflow.active}
                                 >
                                     <i className="bi bi-file-earmark-plus"></i>
                                     {saving ? "Please wait..." : "Create New Draft"}
                                 </button>
+
+                                {!selectedWorkflow.active && (
+                                    <p style={{ marginTop: "10px", color: "#dc3545" }}>
+                                        Reactivate this workflow to create or publish new versions.
+                                    </p>
+                                )}
                             </>
                         )}
                     </section>
-
                 </div>
 
-                {/* Approval Steps Card - Full Width */}
+                {/* APPROVAL STEPS - FULL WIDTH */}
                 {selectedVersion && (
                     <section className="admin-panel admin-panel-full-width">
                         <div className="admin-panel-header">
@@ -658,11 +726,13 @@ function WorkflowManagement() {
                                 <i className="bi bi-diagram-3"></i>
                                 Approval Steps
                             </h2>
+
                             <div className="admin-workflow-meta">
                                 <span className="admin-workflow-version">
                                     <i className="bi bi-hash"></i>
                                     v{selectedVersion.versionNumber}
                                 </span>
+
                                 <span
                                     className={`admin-badge admin-badge-${isDraft ? "active" : "inactive"}`}
                                 >
@@ -680,6 +750,7 @@ function WorkflowManagement() {
                                 />
 
                                 <div className="admin-modal-footer">
+
                                     <button
                                         type="button"
                                         className="admin-btn admin-btn-secondary"
@@ -694,10 +765,25 @@ function WorkflowManagement() {
                                         type="button"
                                         className="admin-btn admin-btn-primary"
                                         onClick={handlePublish}
-                                        disabled={saving || steps.length === 0}
+                                        disabled={
+                                            saving ||
+                                            steps.length === 0 ||
+                                            !selectedWorkflow?.active
+                                        }
                                     >
                                         <i className="bi bi-rocket"></i>
                                         {saving ? "Please wait..." : "Publish"}
+                                    </button>
+
+                                    {/* DELETE DRAFT */}
+                                    <button
+                                        type="button"
+                                        className="admin-btn admin-btn-danger"
+                                        onClick={handleDeleteDraft}
+                                        disabled={saving}
+                                    >
+                                        <i className="bi bi-trash"></i>
+                                        {saving ? "Please wait..." : "Delete Draft"}
                                     </button>
                                 </div>
                             </>
@@ -705,7 +791,9 @@ function WorkflowManagement() {
                             <>
                                 <div className="admin-workflow-readonly">
                                     <i className="bi bi-lock-fill"></i>
-                                    <span>This version is published and cannot be edited.</span>
+                                    <span>
+                                        This version is published and cannot be edited or deleted.
+                                    </span>
                                 </div>
 
                                 <WorkflowCanvas
@@ -717,7 +805,6 @@ function WorkflowManagement() {
                         )}
                     </section>
                 )}
-
             </div>
         </div>
     );

@@ -438,22 +438,34 @@ function WorkflowCanvas({
                     elementsSelectable={false}
                     fitView
                     fitViewOptions={{
-                        padding: 0.2
+                        padding: 0.15
                     }}
-                    minZoom={0.3}
-                    maxZoom={1.5}
+                    minZoom={0.2}
+                    maxZoom={2}
+                    defaultEdgeOptions={{
+                        type: "smoothstep",
+                        animated: true
+                    }}
                 >
 
                     <Background
                         gap={20}
                         size={1}
+                        color="#E7E5E4"
                     />
 
-                    <Controls />
+                    <Controls
+                        showInteractive={false}
+                    />
 
                     <MiniMap
                         zoomable
                         pannable
+                        nodeColor={(node) => {
+                            if (node.type === "start") return "#16a34a";
+                            if (node.type === "end") return "#d97706";
+                            return "#7C3AED";
+                        }}
                     />
 
                 </ReactFlow>

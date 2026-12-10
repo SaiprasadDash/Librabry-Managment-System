@@ -243,23 +243,40 @@ public class BpmnGeneratorService {
         }
     }
 
-    public void connectGatewayToRejectedEnd(BpmnModel model, List<WorkflowStep> steps) {
+    public void connectGatewayToRejectedEnd(
+            BpmnModel model,
+            List<WorkflowStep> steps) {
 
         Process process = model.getMainProcess();
 
-        for (WorkflowStep step : steps) {
+        for (int i = 0; i < steps.size(); i++) {
 
-            String gatewayId = "approvalGateway_" + step.getStepOrder();
+            WorkflowStep currentStep = steps.get(i);
+
+            String gatewayId = "approvalGateway_" + currentStep.getStepOrder();
+
+            String targetId;
+
+            if (i > 0) {
+                // Roll back to the previous approval task
+                WorkflowStep previousStep = steps.get(i - 1);
+
+                targetId = "approvalTask_" + previousStep.getStepOrder();
+
+            } else {
+                // First node rejection permanently terminates workflow
+                targetId = "rejectedEndEvent";
+            }
 
             SequenceFlow rejectedFlow = new SequenceFlow();
 
             rejectedFlow.setId(
-                    "flow_" + gatewayId + "_to_rejected");
+                    "flow_" + gatewayId + "_to_" + targetId);
 
             rejectedFlow.setSourceRef(gatewayId);
-            rejectedFlow.setTargetRef("rejectedEndEvent");
+            rejectedFlow.setTargetRef(targetId);
 
-            rejectedFlow.setName("Rejected");
+            rejectedFlow.setName("Rejected - Rollback");
 
             rejectedFlow.setConditionExpression(
                     "${approved == false}");

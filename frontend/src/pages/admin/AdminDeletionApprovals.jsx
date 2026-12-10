@@ -36,6 +36,19 @@ function AdminDeletionApprovals() {
     const handleDecision = async (task, decision) => {
         if (processingTask !== null) return;
 
+        const comments = window.prompt(
+            decision === "approve"
+                ? "Enter optional approval comments:"
+                : "Enter the reason for rejecting this request:"
+        );
+
+        if (comments === null) return;
+
+        if (decision === "reject" && !comments.trim()) {
+            setError("A rejection reason is required.");
+            return;
+        }
+
         const confirmed = window.confirm(
             decision === "approve"
                 ? `Approve deletion of "${task.bookTitle}"? This may permanently delete the book after the final workflow step.`
@@ -52,12 +65,14 @@ function AdminDeletionApprovals() {
             const endpoint =
                 `/api/workflow-tasks/${task.taskId}/${decision}`;
 
-            await apiconnect.postData(endpoint);
+            await apiconnect.postData(endpoint, {
+                comments: comments.trim() || null
+            });
 
             setSuccess(
                 decision === "approve"
                     ? "Deletion approval submitted successfully."
-                    : "Deletion request rejected successfully."
+                    : "Deletion request rejected. It will return to the previous approval step if one exists."
             );
 
             await loadTasks();

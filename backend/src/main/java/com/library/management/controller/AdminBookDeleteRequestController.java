@@ -1,8 +1,11 @@
+
 package com.library.management.controller;
 
 import com.library.management.dto.BookDeleteRequestResponseDTO;
 import com.library.management.entity.DeleteRequestStatus;
 import com.library.management.repository.BookDeleteRequestRepository;
+import com.library.management.repository.WorkflowApprovalHistoryRepository;
+import com.library.management.entity.WorkflowApprovalHistory;
 
 import lombok.RequiredArgsConstructor;
 
@@ -11,6 +14,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/admin/book-delete-requests")
@@ -18,13 +22,15 @@ import java.util.List;
 public class AdminBookDeleteRequestController {
 
         private final BookDeleteRequestRepository requestRepository;
+        private final WorkflowApprovalHistoryRepository approvalHistoryRepository;
 
         @GetMapping
         @PreAuthorize("hasRole('ADMIN')")
         public ResponseEntity<List<BookDeleteRequestResponseDTO>> getPendingRequests() {
 
                 List<BookDeleteRequestResponseDTO> requests = requestRepository.findByStatusOrderByRequestedAtDesc(
-                                DeleteRequestStatus.PENDING).stream()
+                                DeleteRequestStatus.PENDING)
+                                .stream()
                                 .map(request -> new BookDeleteRequestResponseDTO(
                                                 request.getId(),
                                                 request.getRequestedBookId(),
@@ -48,7 +54,8 @@ public class AdminBookDeleteRequestController {
         @PreAuthorize("hasRole('ADMIN')")
         public ResponseEntity<List<BookDeleteRequestResponseDTO>> getAllRequests() {
 
-                List<BookDeleteRequestResponseDTO> requests = requestRepository.findAll().stream()
+                List<BookDeleteRequestResponseDTO> requests = requestRepository.findAll()
+                                .stream()
                                 .map(request -> new BookDeleteRequestResponseDTO(
                                                 request.getId(),
                                                 request.getRequestedBookId(),
@@ -68,15 +75,29 @@ public class AdminBookDeleteRequestController {
                 return ResponseEntity.ok(requests);
         }
 
-        // @PatchMapping("/{requestId}")
-        // @PreAuthorize("hasRole('ADMIN')")
-        // public ResponseEntity<Map<String, String>> reviewRequest(
-        // @PathVariable Long requestId,
-        // @Valid @RequestBody BookDeleteReviewDTO review) {
+        @GetMapping("/{requestId}/history")
+        @PreAuthorize("hasRole('ADMIN')")
+        public ResponseEntity<List<Map<String, Object>>> getApprovalHistory(
+                        @PathVariable Long requestId) {
 
-        // bookDeleteRequestService.reviewDeletionRequest(requestId, review);
+                if (!requestRepository.existsById(requestId)) {
+                        return ResponseEntity.notFound().build();
+                }
 
-        // return ResponseEntity.ok(
-        // Map.of("message", "Deletion request reviewed successfully"));
-        // }
+                List<Map<String, Object>> history = approvalHistoryRepository
+                                .findByRequest_IdOrderByReviewedAtAsc(requestId)
+                                .stream()
+                                .map(record -> Map.<String, Object>of(
+                                                "stepOrder", record.getStepOrder(),
+                                                "roleName", record.getRoleName(),
+                                                "reviewedBy", record.getReviewedBy().getName(),
+                                                "decision", record.getDecision().name(),
+                                                "comments", record.getComments() != null
+                                                                ? record.getComments()
+                                                                : "",
+                                                "reviewedAt", record.getReviewedAt()))
+                                .toList();
+
+                return ResponseEntity.ok(history);
+        }
 }

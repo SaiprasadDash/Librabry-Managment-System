@@ -55,6 +55,7 @@ function MyApprovals() {
     };
 
     // Approve or reject a request
+
     const handleDecision = async () => {
         if (
             !selectedTask ||
@@ -67,13 +68,30 @@ function MyApprovals() {
         const taskId = selectedTask.taskId;
         const action = selectedDecision;
 
+        // Get approval comments or rejection reason
+        const comments = window.prompt(
+            action === "approve"
+                ? "Enter optional approval comments:"
+                : "Enter the reason for rejecting this request:"
+        );
+
+        if (comments === null) return;
+
+        if (action === "reject" && !comments.trim()) {
+            setError("A rejection reason is required.");
+            return;
+        }
+
         try {
             setProcessingTask(taskId);
             setError("");
             setSuccess("");
 
             const res = await apiconnect.postData(
-                `/api/workflow-tasks/${taskId}/${action}`
+                `/api/workflow-tasks/${taskId}/${action}`,
+                {
+                    comments: comments.trim() || null
+                }
             );
 
             console.log(res);
@@ -97,6 +115,7 @@ function MyApprovals() {
             setProcessingTask(null);
         }
     };
+
 
     // Format request date
     const formatDate = (date) => {
@@ -415,8 +434,8 @@ function MyApprovals() {
                             <button
                                 type="button"
                                 className={`admin-btn ${selectedDecision === "approve"
-                                        ? "admin-btn-return"
-                                        : "admin-btn-delete"
+                                    ? "admin-btn-return"
+                                    : "admin-btn-delete"
                                     }`}
                                 onClick={handleDecision}
                                 disabled={processingTask !== null}

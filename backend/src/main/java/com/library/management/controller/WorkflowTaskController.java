@@ -1,9 +1,11 @@
 
 package com.library.management.controller;
 
+import com.library.management.dto.WorkflowTaskDecisionRequestDTO;
 import com.library.management.service.WorkflowTaskService;
 import com.library.management.service.WorkflowTaskService.PendingWorkflowTask;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.ResponseEntity;
@@ -21,7 +23,6 @@ public class WorkflowTaskController {
 
     private final WorkflowTaskService workflowTaskService;
 
-    // Get pending tasks for the logged-in user's role
     @GetMapping("/my-tasks")
     public ResponseEntity<List<PendingWorkflowTask>> getMyPendingTasks() {
 
@@ -32,9 +33,10 @@ public class WorkflowTaskController {
     // Approve a workflow task
     @PostMapping("/{taskId}/approve")
     public ResponseEntity<Map<String, String>> approveTask(
-            @PathVariable String taskId) {
+            @PathVariable String taskId,
+            @Valid @RequestBody WorkflowTaskDecisionRequestDTO request) {
 
-        workflowTaskService.approveTask(taskId);
+        workflowTaskService.approveTask(taskId, request.comments());
 
         return ResponseEntity.ok(
                 Map.of("message", "Workflow task approved successfully"));
@@ -43,9 +45,10 @@ public class WorkflowTaskController {
     // Reject a workflow task
     @PostMapping("/{taskId}/reject")
     public ResponseEntity<Map<String, String>> rejectTask(
-            @PathVariable String taskId) {
+            @PathVariable String taskId,
+            @Valid @RequestBody WorkflowTaskDecisionRequestDTO request) {
 
-        workflowTaskService.rejectTask(taskId);
+        workflowTaskService.rejectTask(taskId, request.comments());
 
         return ResponseEntity.ok(
                 Map.of("message", "Workflow task rejected successfully"));

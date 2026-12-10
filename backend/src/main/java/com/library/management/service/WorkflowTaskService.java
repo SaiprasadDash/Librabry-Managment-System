@@ -23,6 +23,7 @@ public class WorkflowTaskService {
     private final UserRepository userRepository;
     private final WorkflowInstanceRepository workflowInstanceRepository;
     private final BookDeleteRequestRepository bookDeleteRequestRepository;
+    private final WorkflowApprovalHistoryRepository approvalHistoryRepository;
     private final BookService bookService;
 
     public WorkflowTaskService(
@@ -30,16 +31,17 @@ public class WorkflowTaskService {
             UserRepository userRepository,
             WorkflowInstanceRepository workflowInstanceRepository,
             BookDeleteRequestRepository bookDeleteRequestRepository,
+            WorkflowApprovalHistoryRepository approvalHistoryRepository,
             BookService bookService) {
 
         this.taskService = taskService;
         this.userRepository = userRepository;
         this.workflowInstanceRepository = workflowInstanceRepository;
         this.bookDeleteRequestRepository = bookDeleteRequestRepository;
+        this.approvalHistoryRepository = approvalHistoryRepository;
         this.bookService = bookService;
     }
 
-    // Response structure for pending approval tasks
     public record PendingWorkflowTask(
             String taskId,
             String taskName,
@@ -52,7 +54,6 @@ public class WorkflowTaskService {
             LocalDateTime requestedAt) {
     }
 
-    // Get the currently authenticated user from the database
     private User getCurrentUser() {
 
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -79,7 +80,6 @@ public class WorkflowTaskService {
         return user;
     }
 
-    // Retrieve pending tasks assigned to the current user's role
     @Transactional(readOnly = true)
     public List<PendingWorkflowTask> getMyPendingTasks() {
 
@@ -94,13 +94,12 @@ public class WorkflowTaskService {
         return tasks.stream()
                 .filter(task -> task.getTaskDefinitionKey()
                         .startsWith("approvalTask_"))
-                .map(task -> convertToPendingTask(task, user.getId()))
+                .map(this::convertToPendingTask)
                 .filter(task -> task != null)
                 .toList();
     }
 
-    // Convert Flowable task into application response
-    private PendingWorkflowTask convertToPendingTask(Task task, Long currentUserId) {
+    private PendingWorkflowTask convertToPendingTask(Task task) {
 
         WorkflowInstance workflowInstance = workflowInstanceRepository
                 .findByProcessInstanceId(task.getProcessInstanceId())
@@ -120,11 +119,6 @@ public class WorkflowTaskService {
             return null;
         }
 
-        // Do not show a request to the person who submitted it
-        // if (request.getRequestedBy().getId().equals(currentUserId)) {
-        // return null;
-        // }
-
         return new PendingWorkflowTask(
                 task.getId(),
                 task.getName(),
@@ -137,28 +131,33 @@ public class WorkflowTaskService {
                 request.getRequestedAt());
     }
 
-    // Approve a workflow task
     @Transactional
-    public void approveTask(String taskId) {
+    public void approveTask(String taskId, String comments) {
 
-        completeTask(taskId, true);
+        completeTask(taskId, true, comments);
     }
 
-    // Reject a workflow task
     @Transactional
-    public void rejectTask(String taskId) {
+    public void rejectTask(String taskId, String comments) {
 
-        completeTask(taskId, false);
+        if (comments == null || comments.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Rejection reason is required");
+        }
+
+        completeTask(taskId, false, comments);
     }
 
-    // Common approval and rejection logic
-    private void completeTask(String taskId, boolean approved) {
+    private void completeTask(
+            String taskId,
+            boolean approved,
+            String comments) {
 
         User user = getCurrentUser();
 
         String roleName = user.getRole().getName();
 
-        // Verify that this task belongs to the user's candidate group
+        // Verify that this task belongs to the user's role.
         Task task = taskService.createTaskQuery()
                 .taskId(taskId)
                 .taskCandidateGroup(roleName)
@@ -174,7 +173,19 @@ public class WorkflowTaskService {
                     "This is not a valid approval task");
         }
 
-        // Find the application workflow instance
+        // Extract the workflow step number from the BPMN task ID.
+        String taskDefinitionKey = task.getTaskDefinitionKey();
+
+        int stepOrder;
+
+        try {
+            stepOrder = Integer.parseInt(
+                    taskDefinitionKey.substring("approvalTask_".length()));
+        } catch (NumberFormatException exception) {
+            throw new IllegalStateException(
+                    "Invalid workflow approval step");
+        }
+
         WorkflowInstance workflowInstance = workflowInstanceRepository
                 .findByProcessInstanceIdForUpdate(task.getProcessInstanceId())
                 .orElseThrow(() -> new IllegalStateException(
@@ -185,7 +196,6 @@ public class WorkflowTaskService {
                     "This workflow is no longer running");
         }
 
-        // Lock the related deletion request
         BookDeleteRequest request = bookDeleteRequestRepository
                 .findByIdForUpdate(workflowInstance.getBusinessReferenceId())
                 .orElseThrow(() -> new IllegalStateException(
@@ -196,27 +206,50 @@ public class WorkflowTaskService {
                     "This deletion request has already been reviewed");
         }
 
-        // Prevent the requester from approving or rejecting their own request
-        // if (request.getRequestedBy().getId().equals(user.getId())) {
-        // throw new IllegalStateException(
-        // "You cannot review your own deletion request");
-        // }
+        // Create a permanent history record for this decision.
+        WorkflowApprovalHistory history = new WorkflowApprovalHistory();
 
-        // Complete the Flowable task with the approval decision
+        history.setRequest(request);
+        history.setWorkflowInstance(workflowInstance);
+        history.setStepOrder(stepOrder);
+        history.setRoleName(roleName);
+        history.setReviewedBy(user);
+        history.setDecision(
+                approved
+                        ? ApprovalDecision.APPROVED
+                        : ApprovalDecision.REJECTED);
+        history.setComments(comments);
+        history.setFlowableTaskId(task.getId());
+
+        approvalHistoryRepository.save(history);
+
+        // Complete the Flowable task.
+        // BPMN decides whether to move forward, roll back or terminate.
         taskService.complete(
                 task.getId(),
                 Map.of("approved", approved));
 
-        // Handle rejection immediately
+        long remainingTasks = taskService.createTaskQuery()
+                .processInstanceId(task.getProcessInstanceId())
+                .count();
+
+        // REJECTION
         if (!approved) {
 
-            workflowInstance.setStatus(WorkflowInstanceStatus.REJECTED);
+            // Intermediate rejection: rollback task is waiting.
+            if (remainingTasks > 0) {
+                return;
+            }
+
+            // First approval node rejected.
+            workflowInstance.setStatus(
+                    WorkflowInstanceStatus.REJECTED);
+
+            workflowInstance.setCompletedAt(LocalDateTime.now());
 
             request.setStatus(DeleteRequestStatus.REJECTED);
             request.setReviewedBy(user);
             request.setReviewedAt(LocalDateTime.now());
-
-            workflowInstance.setCompletedAt(LocalDateTime.now());
 
             workflowInstanceRepository.save(workflowInstance);
             bookDeleteRequestRepository.save(request);
@@ -224,34 +257,31 @@ public class WorkflowTaskService {
             return;
         }
 
-        // Check whether another approval task is still pending
-        long remainingTasks = taskService.createTaskQuery()
-                .processInstanceId(task.getProcessInstanceId())
-                .count();
-
-        // No remaining tasks means all approval steps are completed
-        if (remainingTasks == 0) {
-
-            Long bookId = request.getRequestedBookId();
-
-            // Remove the book relationship from deletion request history
-            bookDeleteRequestRepository.detachBookReferences(bookId);
-            request.setBook(null);
-
-            // Delete the book using existing safety checks
-            bookService.deleteBook(bookId);
-
-            // Mark workflow as approved
-            workflowInstance.setStatus(WorkflowInstanceStatus.APPROVED);
-            workflowInstance.setCompletedAt(LocalDateTime.now());
-
-            // Update deletion request
-            request.setStatus(DeleteRequestStatus.APPROVED);
-            request.setReviewedBy(user);
-            request.setReviewedAt(LocalDateTime.now());
-
-            workflowInstanceRepository.save(workflowInstance);
-            bookDeleteRequestRepository.save(request);
+        // APPROVAL
+        // Another approval task is waiting.
+        if (remainingTasks > 0) {
+            return;
         }
+
+        // All approval steps completed successfully.
+        Long bookId = request.getRequestedBookId();
+
+        bookDeleteRequestRepository.detachBookReferences(bookId);
+
+        request.setBook(null);
+
+        bookService.deleteBook(bookId);
+
+        workflowInstance.setStatus(
+                WorkflowInstanceStatus.APPROVED);
+
+        workflowInstance.setCompletedAt(LocalDateTime.now());
+
+        request.setStatus(DeleteRequestStatus.APPROVED);
+        request.setReviewedBy(user);
+        request.setReviewedAt(LocalDateTime.now());
+
+        workflowInstanceRepository.save(workflowInstance);
+        bookDeleteRequestRepository.save(request);
     }
 }

@@ -9,6 +9,10 @@ function BookDeleteRequests() {
     const [filter, setFilter] = useState("pending");
     const [viewingRequest, setViewingRequest] = useState(null);
 
+    const [approvalHistory, setApprovalHistory] = useState([]);
+    const [historyLoading, setHistoryLoading] = useState(false);
+    const [historyError, setHistoryError] = useState("");
+
     useEffect(() => {
         fetchRequests();
     }, [filter]);
@@ -35,6 +39,38 @@ function BookDeleteRequests() {
         } finally {
             setLoading(false);
         }
+    };
+
+    const fetchApprovalHistory = async (requestId) => {
+        try {
+            setHistoryLoading(true);
+            setHistoryError("");
+            setApprovalHistory([]);
+
+            const data = await apiconnect.getData(
+                `/api/admin/book-delete-requests/${requestId}/history`
+            );
+
+            setApprovalHistory(data || []);
+        } catch (err) {
+            setHistoryError(
+                err.response?.data?.message ||
+                "Failed to load approval history."
+            );
+        } finally {
+            setHistoryLoading(false);
+        }
+    };
+
+    const openRequestDetails = (request) => {
+        setViewingRequest(request);
+        fetchApprovalHistory(request.id);
+    };
+
+    const closeRequestDetails = () => {
+        setViewingRequest(null);
+        setApprovalHistory([]);
+        setHistoryError("");
     };
 
     const getStatusClass = (status) => {
@@ -173,9 +209,7 @@ function BookDeleteRequests() {
                                             {formatDate(request.requestedAt)}
                                         </td>
 
-                                        <td>
-                                            {request.reviewedBy || "-"}
-                                        </td>
+                                        <td>{request.reviewedBy || "-"}</td>
 
                                         <td>
                                             {formatDate(request.reviewedAt)}
@@ -185,7 +219,7 @@ function BookDeleteRequests() {
                                             <button
                                                 className="admin-btn admin-btn-secondary"
                                                 onClick={() =>
-                                                    setViewingRequest(request)
+                                                    openRequestDetails(request)
                                                 }
                                                 style={{
                                                     padding: "6px 12px",
@@ -212,7 +246,7 @@ function BookDeleteRequests() {
             {viewingRequest && (
                 <div
                     className="admin-modal-overlay"
-                    onClick={() => setViewingRequest(null)}
+                    onClick={closeRequestDetails}
                 >
                     <div
                         className="admin-modal"
@@ -223,7 +257,7 @@ function BookDeleteRequests() {
 
                             <button
                                 className="admin-modal-close"
-                                onClick={() => setViewingRequest(null)}
+                                onClick={closeRequestDetails}
                             >
                                 ×
                             </button>
@@ -313,12 +347,71 @@ function BookDeleteRequests() {
                                     {formatDate(viewingRequest.reviewedAt)}
                                 </span>
                             </div>
+
+                            <hr />
+
+                            <h3 className="mb-3">
+                                Approval History
+                            </h3>
+
+                            {historyLoading ? (
+                                <p>Loading approval history...</p>
+                            ) : historyError ? (
+                                <div className="alert alert-danger">
+                                    {historyError}
+                                </div>
+                            ) : approvalHistory.length === 0 ? (
+                                <p className="text-muted">
+                                    No approval decisions recorded yet.
+                                </p>
+                            ) : (
+                                <div className="approval-history">
+                                    {approvalHistory.map((record, index) => (
+                                        <div
+                                            key={`${record.stepOrder}-${index}`}
+                                            className="approval-history-item"
+                                            style={{
+                                                borderLeft: "3px solid #adb5bd",
+                                                paddingLeft: "15px",
+                                                marginBottom: "20px"
+                                            }}
+                                        >
+                                            <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                                <strong>
+                                                    Step {record.stepOrder}: {record.roleName}
+                                                </strong>
+
+                                                <span
+                                                    className={`admin-badge admin-badge-${getStatusClass(record.decision)}`}
+                                                >
+                                                    {record.decision}
+                                                </span>
+                                            </div>
+
+                                            <p className="mb-1 mt-2">
+                                                <strong>Reviewed By:</strong>{" "}
+                                                {record.reviewedBy}
+                                            </p>
+
+                                            <p className="mb-1">
+                                                <strong>Date:</strong>{" "}
+                                                {formatDate(record.reviewedAt)}
+                                            </p>
+
+                                            <p className="mb-0">
+                                                <strong>Comments:</strong>{" "}
+                                                {record.comments || "No comments"}
+                                            </p>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                         </div>
 
                         <div className="admin-modal-footer">
                             <button
                                 className="admin-btn admin-btn-secondary"
-                                onClick={() => setViewingRequest(null)}
+                                onClick={closeRequestDetails}
                             >
                                 Close
                             </button>
